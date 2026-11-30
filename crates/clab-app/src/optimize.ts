@@ -50,6 +50,17 @@ const FUNCTIONS = "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean 
 
 type Kind = "models" | "volumes" | "optimizer" | "design" | "signals" | "objectives" | "constraints";
 
+/** What one row of each section is, for the Add button. */
+const NOUNS: Record<Kind, string> = {
+    models: "model",
+    volumes: "volume",
+    optimizer: "option",
+    design: "design variable",
+    signals: "signal",
+    objectives: "objective",
+    constraints: "constraint",
+};
+
 /** One column of a section table; `expression` cells keep their spaces (see `grid.ts`). */
 interface Column {
     name: string;
@@ -292,10 +303,14 @@ export function setupOptimize(openInSolve: (path: string) => void) {
         if (help) summary.append(helpMark(title, () => showHelp(title, subtitle, help)));
         details.append(summary, content);
         if (kind !== "optimizer") {
-            const add = element("button", "+ Add row");
+            const add = element("button", "");
             add.type = "button";
             add.dataset.add = kind;
             add.addEventListener("click", () => addRow(kind));
+            // "Add model" while empty, "Add another model" after; rows come and go in many places, so watch the body.
+            const label = () => (add.textContent = `+ Add ${body.children.length ? "another " : ""}${NOUNS[kind]}`);
+            new MutationObserver(label).observe(body, { childList: true });
+            label();
             details.append(add);
         }
         sectionsRoot.append(details);
