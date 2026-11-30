@@ -251,8 +251,7 @@ mod tests {
     use super::*;
 
     fn example() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../examples/mlta-example/problem.toml")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/mlta-example/problem.toml")
     }
 
     #[test]
@@ -296,8 +295,8 @@ mod tests {
 
     #[test]
     fn model_names_list_bodies_points_and_joints() {
-        let model = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../examples/mlta-example/model.json");
+        let model =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/mlta-example/model.json");
         let names = model_names(&model).unwrap();
         assert!(
             names
