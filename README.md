@@ -147,6 +147,10 @@ clab inspect reports/solution.json --view [VIEW_FILE]
   e.g. `pwt.characteristics.wheel_velocities.l_wc.x`.
 - `--view [FILE]` opens the solution viewer; `FILE` optionally specifies a
   layout.
+- In the app, "+ Add file to compare" in the Plot section draws every curve for
+  more solver solutions too, e.g. a `clab solve` result against an optimized
+  `-solution.json`. The Candidates are dashed; a signal missing in one is
+  skipped and named in the status line.
 - `--json` returns JSON. For solutions, it includes the summary, signals, and
   viewer frames; `--view FILE` selects the frame layout.
 
