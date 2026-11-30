@@ -344,8 +344,13 @@ export function createViewer(
     write(bodyLines, frame.bodies.flatMap(({ origin, segments }, body) => (hidden.has(body) ? segments.flatMap(() => [origin, origin]) : segments.flat())));
     write(jointLines, frame.joints.flatMap(({ i, j }) => [i, j]));
     for (const { run, lines } of ghosts) {
-      write(lines, run[Math.min(index, run.length - 1)].bodies.flatMap(({ segments }) => segments.flatMap(canonical)));
-      lines.computeLineDistances();
+      const ends = run[Math.min(index, run.length - 1)].bodies.flatMap(({ segments }) => segments.flatMap(canonical));
+      write(lines, ends);
+      // three's own computeLineDistances accumulates along the whole buffer; each segment must start its dashes at 0.
+      const along = Float32Array.from({ length: ends.length }, (_, end) =>
+        end % 2 ? Math.hypot(...(ends[end].map((c, axis) => c - ends[end - 1][axis]) as Vec3)) : 0,
+      );
+      lines.geometry.setAttribute("lineDistance", new THREE.BufferAttribute(along, 1));
     }
     const shown = frame.bodies.filter((_, body) => !hidden.has(body));
     write(origins, shown.map(({ origin }) => origin));
