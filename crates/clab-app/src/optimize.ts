@@ -409,6 +409,10 @@ export function setupOptimize(openInSolve: (path: string) => void) {
     };
     adjust.addEventListener("change", showAdjusted);
 
+    const start = document.querySelector<HTMLInputElement>("#optimize-start")!;
+    const designField = document.querySelector<HTMLElement>("#optimize-design")!;
+    start.addEventListener("change", () => (designField.hidden = !start.checked));
+
     const loadProblem = async () => {
         const path = clean(field("problem").value);
         loaded = null;
@@ -481,7 +485,8 @@ export function setupOptimize(openInSolve: (path: string) => void) {
             if (!replace) return;
             force = true;
         }
-        const design = clean(field("design").value) || null;
+        // A hidden path is ignored, so unchecking falls back to the midpoint.
+        const design = (start.checked && clean(field("design").value)) || null;
         if (!design && !(await confirmMidpoint(problem))) return;
 
         stopped = false;

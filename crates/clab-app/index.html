@@ -241,8 +241,9 @@
             </span>
           </label>
 
-          <label>
-              Start design <span class="optional">optional design or result file</span>
+          <label class="check"><input type="checkbox" id="optimize-start" /> Start from a design file</label>
+          <label id="optimize-design" hidden>
+              Start design <span class="optional">design or result file</span>
               <span class="path-row">
                   <input name="design" placeholder="design.json" />
                   <button type="button" data-browse="file" data-target="design" data-extensions="json">Browse…</button>
