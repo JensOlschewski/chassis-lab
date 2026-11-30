@@ -34,6 +34,12 @@ clab compare examples/config.toml examples/input/run-simulation.toml examples/in
 
 `example-measurement-svc.json` is already normalized and needs no convert.
 
+`config.toml` points to the other files: `setup.toml` (fit windows, branch
+detection, optional `sprung_mass_*_kg`), `mappings/` (signal names per source
+and test) and `tolerances.toml` (svc, KnC vertical, roll and longitudinal).
+The raw data here has no longitudinal run. To analyze one, list it in the run
+manifest as `[[input.knc.longitudinal]]`.
+
 ## Solve, inspect, optimize
 
 `suspension/` holds one suspension (MLTA 1E2). It needs the MKS solver, see the

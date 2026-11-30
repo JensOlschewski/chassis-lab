@@ -172,3 +172,20 @@ roll_stiffness_total_nm_per_deg = 10.0
 roll_stiffness_suspension_front_nm_per_deg = 10.0
 roll_stiffness_suspension_rear_nm_per_deg = 10.0
 roll_stiffness_suspension_total_nm_per_deg = 10.0
+
+# KnC longitudinal tolerances
+[knc.longitudinal.validation.tolerances.absolute]
+brake_steer_front_left_deg_per_kn = 0.05
+brake_steer_front_right_deg_per_kn = 0.05
+brake_steer_rear_left_deg_per_kn = 0.05
+brake_steer_rear_right_deg_per_kn = 0.05
+
+windup_compliance_front_left_deg_per_kn = 0.01
+windup_compliance_front_right_deg_per_kn = 0.01
+windup_compliance_rear_left_deg_per_kn = 0.01
+windup_compliance_rear_right_deg_per_kn = 0.01
+
+longitudinal_compliance_front_left_mm_per_kn = 0.1
+longitudinal_compliance_front_right_mm_per_kn = 0.1
+longitudinal_compliance_rear_left_mm_per_kn = 0.1
+longitudinal_compliance_rear_right_mm_per_kn = 0.1

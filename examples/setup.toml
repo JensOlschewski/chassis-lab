@@ -24,6 +24,12 @@ plot_branches = "all"     # all | selected (only the cycle used by the metrics)
 # Vertical test: wheel-center travel in mm
 [knc.vertical]
 metric_window_mm = 10
+# Per-corner sprung mass in kg, the fallback for `ride_frequency` when the run has no
+# SVC mass of its own. A value set here overrides the SVC one.
+# sprung_mass_front_left_kg = 449
+# sprung_mass_front_right_kg = 449
+# sprung_mass_rear_left_kg = 383
+# sprung_mass_rear_right_kg = 383
 
 # Roll test: travel in mm and roll angle in deg
 [knc.roll]
