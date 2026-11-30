@@ -62,6 +62,7 @@ export function setupInspect() {
   const curvesRoot = document.querySelector<HTMLElement>("#curves")!;
   const addButton = document.querySelector<HTMLButtonElement>("#add-curve")!;
   const compareRoot = document.querySelector<HTMLElement>("#compare-files")!;
+  const compareBox = document.querySelector<HTMLElement>("#inspect-compare")!;
   const compareButton = document.querySelector<HTMLButtonElement>("#add-compare")!;
   const file = pathForm.elements.namedItem("file") as HTMLInputElement;
   const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
@@ -72,7 +73,10 @@ export function setupInspect() {
   let solution: Signals | null = null;
   let viewer: Viewer | null = null;
   let scene: ViewFrame[] | null = null;
+  /** The Candidates' frames, drawn dashed in the viewer. */
+  let ghosts: ViewFrame[][] = [];
   let drawTurn = 0;
+  let ghostTurn = 0;
 
   const show = (message: string, ok = true) => {
     status.textContent = message;
@@ -212,7 +216,8 @@ export function setupInspect() {
     solution = null;
     curvesRoot.replaceChildren();
     compareRoot.replaceChildren();
-    compareButton.hidden = true;
+    compareBox.hidden = true;
+    ghosts = [];
   };
 
   /** Replaces the 3D view; `null`, or the Viewer button off, leaves none. */
@@ -226,7 +231,7 @@ export function setupInspect() {
     const { createViewer } = await import("./viewer");
     // A newer draw (folding, a new file) started while the module loaded: it wins.
     if (turn !== drawTurn) return;
-    viewer = createViewer(viewRoot, frames!);
+    viewer = createViewer(viewRoot, frames!, undefined, ghosts);
   }
 
   viewerSection.addEventListener("toggle", () => {
@@ -235,8 +240,8 @@ export function setupInspect() {
   const reloadScene = async () => {
     try {
       const result = await inspect<SolutionResult>(file.value, [], layout.value.trim() || undefined);
-      await drawScene(result.frames);
-      show("");
+      scene = result.frames;
+      await loadGhosts();
     } catch (error) {
       show(String(error), false);
     }
@@ -271,7 +276,7 @@ export function setupInspect() {
       choices = [{ value: AXIS, text: AXIS }, ...sorted];
       addRow();
       updateRemoveButtons();
-      compareButton.hidden = !solution;
+      compareBox.hidden = !solution;
       submit.disabled = false;
       addButton.disabled = false;
       show(`${signals.length} signals`);
@@ -312,23 +317,56 @@ export function setupInspect() {
     const path = document.createElement("input");
     path.className = "path";
     path.placeholder = "solver solution .json";
+    path.addEventListener("change", () => void loadGhosts());
     path.ariaLabel = "Candidate file";
     const browse = document.createElement("button");
     browse.type = "button";
     browse.textContent = "Browse…";
     browse.addEventListener("click", async () => {
-      path.value = (await pick(false, ["json"])) ?? path.value;
+      const picked = await pick(false, ["json"]);
+      if (!picked) return;
+      path.value = picked;
+      path.dispatchEvent(new Event("change"));
     });
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "×";
     remove.ariaLabel = "Remove file";
-    remove.addEventListener("click", () => row.remove());
+    remove.addEventListener("click", () => {
+      row.remove();
+      void loadGhosts();
+    });
     row.append(name, path, browse, remove);
     compareRoot.append(row);
     path.focus();
   }
   compareButton.addEventListener("click", addCompareRow);
+
+  /** Loads the Candidates' frames (same view layout) and redraws the viewer; a mismatch is named and skipped. */
+  async function loadGhosts(): Promise<void> {
+    const turn = ++ghostTurn;
+    const found: ViewFrame[][] = [];
+    const problems: string[] = [];
+    const shape = (frame: ViewFrame) => frame.bodies.map(({ segments }) => segments.length).join();
+    for (const row of compareRoot.querySelectorAll<HTMLElement>(".input-row")) {
+      const [nameInput, pathInput] = row.querySelectorAll("input");
+      const path = pathInput.value.trim();
+      if (!path) continue;
+      const label = nameInput.value.trim() || path;
+      try {
+        const result = await inspect<SolutionResult | object>(path, [], layout.value.trim() || undefined);
+        if (!isSolution(result) || !result.frames) problems.push(`${label}: no bodies to draw`);
+        else if (!scene || shape(result.frames[0]) !== shape(scene[0])) problems.push(`${label}: bodies differ from the main file`);
+        else found.push(result.frames);
+      } catch (error) {
+        problems.push(`${label}: ${error}`);
+      }
+    }
+    if (turn !== ghostTurn) return;
+    ghosts = found;
+    await drawScene(scene);
+    show(problems.join("; "), problems.length === 0);
+  }
 
   /** Curves for the main file and each Candidate; a signal a Candidate lacks is skipped and named in `missing`. */
   async function comparedCurves(curves: Curve[]): Promise<{ curves: Curve[]; missing: string[] }> {
