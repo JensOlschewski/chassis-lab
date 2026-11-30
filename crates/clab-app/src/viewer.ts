@@ -245,6 +245,7 @@ export function createViewer(
   dark.addEventListener("change", applyTheme);
   applyTheme();
   origins.frustumCulled = false;
+  const all = boundingSphere([...frames, ...others.flat()]);
   // The other runs are ghosts: dashed lines in their bodies' colors, no joints or labels.
   const ghosts = others.map((run) => {
     const lines = segmentLines(frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(colorFor(body + 1)))));
@@ -280,7 +281,6 @@ export function createViewer(
     })),
   ].map((label) => ({ ...label, node: labelLayer.appendChild(element("span", label.text)) }));
 
-  const all = boundingSphere([...frames, ...others.flat()]);
   const target = (at: THREE.Vector3, direction: THREE.Vector3) => {
     controls.target.copy(at);
     camera.position.copy(at).addScaledVector(direction.normalize(), REACH * all.radius);
