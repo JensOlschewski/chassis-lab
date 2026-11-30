@@ -252,17 +252,17 @@ mod tests {
 
     fn example() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../examples/matlab-examples/mlta-optimize-problem.toml")
+            .join("../../../examples/suspension/problem.toml")
     }
 
     #[test]
     fn example_loads_with_absolute_models_and_saves_relative() {
         let problem = load(&example()).unwrap();
         let model = &problem.models["pwt"];
-        assert!(model.is_absolute() && model.ends_with("mlta-model-file-1e2-with-param.json"));
+        assert!(model.is_absolute() && model.ends_with("model-with-param.json"));
         assert_eq!(problem.design["HP_L_Z"], [426.38, 446.38]);
         assert_eq!(problem.optimizer.max_iterations, Some(100));
-        assert!(problem.volumes["rl_volume"].ends_with("rl-bc-volume.hmascii"));
+        assert!(problem.volumes["rl_volume"].ends_with("volume.hmascii"));
         let signals: Vec<_> = problem.signals.keys().map(String::as_str).collect();
         assert_eq!(signals[..2], ["v_wc", "r_wcwp"], "file order is kept");
 
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn model_names_list_bodies_points_and_joints() {
         let model = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../examples/matlab-examples/mlta-model-file-1e2.json");
+            .join("../../../examples/suspension/model.json");
         let names = model_names(&model).unwrap();
         assert!(
             names

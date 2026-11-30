@@ -26,3 +26,6 @@ target/
 # macOS metadata & temp files
 ._*
 .DS_Store
+
+# Output of `clab solve` / `clab optimize` run on the examples
+examples/**/*-solution.json

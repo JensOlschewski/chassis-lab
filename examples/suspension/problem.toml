@@ -1,5 +1,5 @@
 [models]
-pwt = "mlta-model-file-1e2-with-param.json"
+pwt = "model-with-param.json"
 
 [design]
 HP_L_X = [3935.2, 3955.2]
@@ -28,7 +28,7 @@ value = "-epsilon_ast(mid_idx)"
 max_iterations = 100
 
 [volumes]
-rl_volume = "rl-bc-volume.hmascii"
+rl_volume = "volume.hmascii"
 
 [constraints]
 min_epsilon = "epsilon(mid_idx) >= 10"
