@@ -102,6 +102,13 @@ function segmentLines(colors: THREE.Color[]) {
   return lines;
 }
 
+/**
+ * A segment's ends, lower z (then x) first. Dashes restart at the first end, so mirrored left and right
+ * parts, which run in opposite directions, would otherwise draw out of step in the xz view.
+ */
+const canonical = ([a, b]: [Vec3, Vec3]): [Vec3, Vec3] =>
+  a[2] - b[2] > 1e-6 || (Math.abs(a[2] - b[2]) <= 1e-6 && a[0] > b[0]) ? [b, a] : [a, b];
+
 function write({ geometry }: THREE.Object3D & { geometry: THREE.BufferGeometry }, points: Vec3[]) {
   const attribute = geometry.getAttribute("position") as THREE.BufferAttribute;
   for (let index = 0; index < points.length; index++) attribute.setXYZ(index, ...points[index]);
@@ -337,7 +344,7 @@ export function createViewer(
     write(bodyLines, frame.bodies.flatMap(({ origin, segments }, body) => (hidden.has(body) ? segments.flatMap(() => [origin, origin]) : segments.flat())));
     write(jointLines, frame.joints.flatMap(({ i, j }) => [i, j]));
     for (const { run, lines } of ghosts) {
-      write(lines, run[Math.min(index, run.length - 1)].bodies.flatMap(({ segments }) => segments.flat()));
+      write(lines, run[Math.min(index, run.length - 1)].bodies.flatMap(({ segments }) => segments.flatMap(canonical)));
       lines.computeLineDistances();
     }
     const shown = frame.bodies.filter((_, body) => !hidden.has(body));
