@@ -34,8 +34,6 @@ const PADDING = 1.1;
 const PICK_PX = 8;
 /** Bright enough to stand out from the body colors on light and dark backgrounds. */
 const HIGHLIGHT = "#ffd400";
-/** Color of the compared runs. */
-const GHOST = "#377eb8";
 /** The camera sits this many scene radii from its target; the scene always fits in front of it. */
 const REACH = 4;
 
@@ -248,10 +246,10 @@ export function createViewer(
   applyTheme();
   origins.frustumCulled = false;
   const all = boundingSphere([...frames, ...others.flat()]);
-  // The other runs are ghosts: one translucent color, no joints or labels.
+  // The other runs are ghosts: dashed lines in their bodies' colors, no joints or labels.
   const ghosts = others.map((run) => {
-    const lines = segmentLines(frames[0].bodies.flatMap(({ segments }) => segments.map(() => new THREE.Color())));
-    lines.material = new THREE.LineBasicMaterial({ color: GHOST, transparent: true, opacity: 0.45, depthWrite: false });
+    const lines = segmentLines(frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(colorFor(body + 1)))));
+    lines.material = new THREE.LineDashedMaterial({ vertexColors: true, dashSize: all.radius * 0.03, gapSize: all.radius * 0.02 });
     return { run, lines };
   });
   scene.add(bodyLines, jointLines, origins, highlight, highlightEnds, ...ghosts.map(({ lines }) => lines));
@@ -340,6 +338,7 @@ export function createViewer(
     write(jointLines, frame.joints.flatMap(({ i, j }) => [i, j]));
     for (const { run, lines } of ghosts) {
       write(lines, run[Math.min(index, run.length - 1)].bodies.flatMap(({ segments }) => segments.flat()));
+      lines.computeLineDistances();
     }
     const shown = frame.bodies.filter((_, body) => !hidden.has(body));
     write(origins, shown.map(({ origin }) => origin));
