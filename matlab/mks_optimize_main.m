@@ -38,6 +38,7 @@ start = startDesign(problem, design);
 if dryRun
     reference = evaluateProblem(problem, design);
     result = scoreProblem(problem, reference, reference);
+    result.solutions = reference.solutions;
     result.design = start;
     result.start_design = start;
     result.start_J = result.J;

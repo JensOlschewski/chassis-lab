@@ -426,7 +426,12 @@ pub fn read_design(path: &Path) -> Result<BTreeMap<String, DesignValue>, String>
     let path = clean_path(path);
     let text =
         std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    serde_json::from_str(&text).map_err(|error| {
+    let mut value: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    // A `clab optimize --json` result holds its design under `design`.
+    if let Some(design) = value.get_mut("design").filter(|design| design.is_object()) {
+        value = design.take();
+    }
+    serde_json::from_value(value).map_err(|error| {
         format!("not a design file (an object of numbers, switches and texts): {error}")
     })
 }
@@ -931,6 +936,20 @@ mod tests {
         assert_eq!(design["A"], DesignValue::Number(1.5));
         assert_eq!(design["B"], DesignValue::Flag(true));
         assert_eq!(design["C"], DesignValue::Text("k.json".into()));
+    }
+
+    #[test]
+    fn an_optimize_result_is_read_as_its_design() {
+        let file = NamedTempFile::new().unwrap();
+        std::fs::write(
+            file.path(),
+            r#"{"design": {"A": 2.0}, "J": 1.0, "volumes": {}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            read_design(file.path()).unwrap()["A"],
+            DesignValue::Number(2.0)
+        );
     }
 
     #[test]

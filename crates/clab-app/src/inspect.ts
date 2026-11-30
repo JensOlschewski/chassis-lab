@@ -50,9 +50,10 @@ export function setupInspect() {
   const info = document.querySelector<HTMLElement>("#inspect-info")!;
   const summaryText = document.querySelector<HTMLElement>("#inspect-summary")!;
   const viewRoot = document.querySelector<HTMLElement>("#inspect-view")!;
-  const viewBar = document.querySelector<HTMLElement>("#inspect-viewbar")!;
-  const viewOn = document.querySelector<HTMLButtonElement>("#inspect-view-on")!;
-  const viewShown = () => viewOn.getAttribute("aria-pressed") === "true";
+  const viewerSection = document.querySelector<HTMLDetailsElement>("#inspect-viewer-section")!;
+  const plotSection = document.querySelector<HTMLDetailsElement>("#inspect-plot-section")!;
+  /** A folded viewer draws nothing and holds no GPU resources. */
+  const viewShown = () => viewerSection.open;
   const layout = form.elements.namedItem("view") as HTMLInputElement;
   const curvesRoot = document.querySelector<HTMLElement>("#curves")!;
   const addButton = document.querySelector<HTMLButtonElement>("#add-curve")!;
@@ -65,6 +66,7 @@ export function setupInspect() {
   let solution: Signals | null = null;
   let viewer: Viewer | null = null;
   let scene: ViewFrame[] | null = null;
+  let drawTurn = 0;
 
   const show = (message: string, ok = true) => {
     status.textContent = message;
@@ -197,9 +199,10 @@ export function setupInspect() {
     info.hidden = true;
     summaryText.hidden = true;
     drawScene(null);
-    viewBar.hidden = true;
+    viewerSection.hidden = true;
+    viewerSection.open = true;
+    plotSection.open = true;
     layout.value = "";
-    viewOn.setAttribute("aria-pressed", "true");
     solution = null;
     curvesRoot.replaceChildren();
   };
@@ -208,18 +211,20 @@ export function setupInspect() {
   async function drawScene(frames: ViewFrame[] | null): Promise<void> {
     viewer?.destroy();
     viewer = null;
+    const turn = ++drawTurn;
     scene = frames;
     viewRoot.hidden = !frames || !viewShown();
     if (viewRoot.hidden) return;
     const { createViewer } = await import("./viewer");
+    // A newer draw (folding, a new file) started while the module loaded: it wins.
+    if (turn !== drawTurn) return;
     viewer = createViewer(viewRoot, frames!);
   }
 
-  viewOn.addEventListener("click", () => {
-    viewOn.setAttribute("aria-pressed", String(!viewShown()));
-    drawScene(scene);
+  viewerSection.addEventListener("toggle", () => {
+    if (viewShown() !== !!viewer) void drawScene(scene);
   });
-  layout.addEventListener("change", async () => {
+  const reloadScene = async () => {
     try {
       const result = await inspect<SolutionResult>(file.value, [], layout.value.trim() || undefined);
       await drawScene(result.frames);
@@ -227,7 +232,8 @@ export function setupInspect() {
     } catch (error) {
       show(String(error), false);
     }
-  });
+  };
+  layout.addEventListener("change", reloadScene);
 
   /** Lists the file's signals and starts with one default row; false if that failed. */
   async function loadSignals(): Promise<boolean> {
@@ -240,9 +246,12 @@ export function setupInspect() {
       if (isSolution(result)) {
         solution = result.signals;
         signals = solution.signals;
-        summaryText.textContent = result.summary;
+        summaryText.textContent = result.summary.trim();
         summaryText.hidden = false;
-        viewBar.hidden = !result.frames;
+        // The viewer leads; the plot waits folded until asked for.
+        viewerSection.hidden = !result.frames;
+        viewerSection.open = !!result.frames;
+        plotSection.open = !result.frames;
         await drawScene(result.frames);
       } else {
         signals = result.signals;

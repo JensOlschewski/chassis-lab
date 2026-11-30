@@ -57,7 +57,7 @@ pub(crate) fn plot_signals(solution: &Value) -> Result<Value> {
     Ok(json!({"axis": solution["time"], "signals": signals}))
 }
 
-/// Steps, time span, counts and the peak velocity of each body.
+/// Steps, time span and body and joint counts.
 pub(crate) fn render_summary(solution: &Value) -> Result<String> {
     let (time, bodies) = velocities(solution)?;
     let mut out = String::new();
@@ -76,25 +76,6 @@ pub(crate) fn render_summary(solution: &Value) -> Result<String> {
         )?;
     }
 
-    let width = bodies
-        .iter()
-        .map(|(name, _)| name.len())
-        .max()
-        .unwrap_or(0)
-        .max("body".len());
-    writeln!(
-        out,
-        "{:<width$}  {:>12}  {:>12}",
-        "body", "peak linear", "peak angular"
-    )?;
-    for (name, rows) in &bodies {
-        let [linear, angular] = [&rows[..3], &rows[3..]].map(|axes| {
-            (0..time.len())
-                .map(|step| axes.iter().map(|row| row[step].powi(2)).sum::<f64>().sqrt())
-                .fold(0.0, f64::max)
-        });
-        writeln!(out, "{name:<width$}  {linear:>12.4}  {angular:>12.4}")?;
-    }
     Ok(out)
 }
 
@@ -207,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn summary_lists_steps_names_peaks_and_joints() {
+    fn summary_lists_steps_counts_and_joints() {
         let mut solution = solution();
         solution["bodies"]["Link"] = body(
             [[3.0, 0.0], [4.0, 0.0], [0.0, 0.0]],
@@ -218,8 +199,7 @@ mod tests {
             text.contains("steps: 2\ntime: 0.0000 to 0.5000\nbodies: 1\n"),
             "{text}"
         );
-        assert!(text.contains("Link  ") && text.contains("5.0000"), "{text}");
-        assert!(text.contains("2.0000"), "{text}");
+        assert!(!text.contains("peak"), "{text}");
         assert!(!text.contains("joints:"), "{text}");
 
         solution["joints"] = json!({

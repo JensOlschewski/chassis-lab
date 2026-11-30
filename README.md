@@ -236,6 +236,8 @@ a TOML problem file.
   `objectives`, `constraints`, `J`, `start_J` and `fmincon`. Without a path, it writes
   `<problem>-optimized.json` in the current directory. A directory path receives
   that file name.
+  Beside it, `<result>-<model>-solution.json` holds the solution (motion) of
+  each model for the final design, ready for `clab inspect`.
 - `--force` replace an existing JSON output (requires `--json`).
 - `--progress` print optimizer progress to stderr.
 - `--yes` (`-y`) proceed without prompting when `--design` is not given.

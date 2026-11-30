@@ -4,6 +4,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { colorFor } from "./colors";
+import { Help, helpMark, setupHelp } from "./help";
 import { element } from "./sections";
 
 type Vec3 = [number, number, number];
@@ -47,9 +48,10 @@ const VIEWS = [
   { key: "4", name: "Iso", direction: [-1, -1, 1] },
 ] as const;
 
-const HINT = "Space play · ←/→ step · +/- speed · ? all shortcuts";
-const HELP = [
+const HELP: Help = [
   ["Space", "play / pause"],
+  ["r", "back to the design position (first step)"],
+  ["s / Esc", "fullscreen on / off"],
   ["← →", "step"],
   ["↑ ↓  + -", "speed"],
   ["l", "loop mode"],
@@ -119,7 +121,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   const timeWidth = Math.max(...[frames[0], frames[last]].map(({ time }) => time.toFixed(3).length));
   const fpsDigits = String(maxFps).length;
   let index = 0;
-  let playing = last > 0;
+  let playing = false;
   let fps = FPS.initial;
   let loop = 0;
   let direction = 1;
@@ -128,6 +130,8 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   let dirty = true;
 
   const root = element("div", "", "viewer");
+  /** `offsetParent` is null for a fixed (fullscreen) element, so ask for its boxes instead. */
+  const shown = () => root.getClientRects().length > 0;
   root.tabIndex = 0;
   const stage = element("div", "", "viewer-stage");
   const timeline = document.createElement("input");
@@ -144,20 +148,29 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   speedSlider.ariaLabel = "Frames per second";
   speedSlider.title = "Frames per second (+/- keys)";
   const playButton = button("", "Play/pause (Space)", () => togglePlay());
+  const resetButton = button("⏮", "Back to the design position, the first step (r)", () => reset());
   const viewButtons = VIEWS.map(({ name, key }, view) => button(name, `${name} view (${key})`, () => look(view)));
   const playbackBar = element("div", "", "viewer-bar");
-  playbackBar.append(playButton, timeline, status);
+  playbackBar.append(playButton, resetButton, timeline, status);
   const viewBar = element("div", "", "viewer-bar");
   const views = element("span", "", "viewer-views");
   views.append(...viewButtons);
   const bodyText = element("span", "", "viewer-body");
   viewBar.append(fpsText, speedSlider, modeText, views, bodyText);
-  const help = element("div", "", "viewer-help");
-  help.hidden = true;
-  const keyWidth = Math.max(...HELP.map(([key]) => key.length));
-  help.textContent = HELP.map(([key, what]) => `${key.padEnd(keyWidth)}  ${what}`).join("\n");
-  stage.append(help);
-  root.append(stage, playbackBar, viewBar, element("small", HINT, "viewer-hint"));
+  const showHelp = setupHelp(document.querySelector<HTMLDialogElement>("#viewer-help")!);
+  const openHelp = () => showHelp("Viewer", "Shortcuts work while the pointer is over the viewer.", HELP);
+  const fullButton = button("⛶", "Fullscreen (s; Esc leaves)", () => toggleFullscreen());
+  fullButton.classList.add("viewer-full-button");
+  stage.append(fullButton);
+  function toggleFullscreen() {
+    root.classList.toggle("viewer-full");
+    resize();
+    dirty = true;
+  }
+  const helpButton = helpMark("Viewer shortcuts", openHelp);
+  helpButton.classList.add("viewer-help-mark");
+  stage.append(helpButton);
+  root.append(stage, playbackBar, viewBar);
   parent.replaceChildren(root);
 
   // No multisampling: it is what makes software-rendered WebGL (WSL) slow, and thin lines gain little.
@@ -295,7 +308,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     timeline.style.setProperty("--p", String(last ? index / last : 0));
     status.textContent = `${pad(index + 1, digits)}/${frames.length}  t=${pad(frames[index].time.toFixed(3), timeWidth)}`;
     fpsText.textContent = `fps=${pad(fps, fpsDigits)}`;
-    modeText.textContent = `loop=${LOOPS[loop].padEnd(7, "\u2007")}  labels=${showLabels ? "on\u2007" : "off"}  hidden=${hidden.size}`;
+    modeText.textContent = `loop=${LOOPS[loop]}`;
     bodyText.textContent = `body=${selected < 0 ? "none" : frames[0].bodies[selected].label}`;
     const position = positionOf(fps);
     speedSlider.value = String(position);
@@ -349,7 +362,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
 
   /** Draws at once if anything changed; user input calls it so it never waits for the next frame. */
   function flush() {
-    if (!dirty || !root.offsetParent) return;
+    if (!dirty || !shown()) return;
     dirty = false;
     draw();
   }
@@ -373,6 +386,11 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     if (last === 0) return;
     if (!playing && LOOPS[loop] === "once" && index === last) [index, direction] = [0, 1];
     playing = !playing;
+    sync();
+  }
+
+  function reset() {
+    [playing, index, direction] = [false, 0, 1];
     sync();
   }
 
@@ -435,8 +453,10 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     h: hideSelected,
     i: isolate,
     a: showAll,
-    "?": () => (help.hidden = !help.hidden),
-    Escape: () => (help.hidden = true),
+    "?": openHelp,
+    r: reset,
+    s: toggleFullscreen,
+    Escape: () => root.classList.contains("viewer-full") && toggleFullscreen(),
     f: () => fit(false),
     F: () => fit(true),
     ...Object.fromEntries(VIEWS.map(({ key }, view) => [key, () => look(view)])),
@@ -451,7 +471,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     if (!root.isConnected) return document.removeEventListener("keydown", onKey);
     // Fields, sliders and buttons keep their own keys; a hidden viewer takes none.
     const own = event.target instanceof Element && event.target.closest("input, textarea, select, button, [contenteditable]");
-    if (own || root.offsetParent === null || !(hovered || root.contains(document.activeElement)) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (own || !shown() || !(hovered || root.contains(document.activeElement)) || event.ctrlKey || event.metaKey || event.altKey) return;
     const action = KEYS[event.key];
     if (!action) return;
     event.preventDefault();
@@ -519,7 +539,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     const elapsed = now - before;
     before = now;
     // Nothing is drawn or played while the pane is hidden.
-    if (!root.offsetParent) return;
+    if (!shown()) return;
     if (playing) {
       // Steps due since the last frame; a slow renderer skips steps to stay on the clock.
       const interval = 1000 / fps;

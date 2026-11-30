@@ -135,6 +135,19 @@ export async function drawChart(
   return axes;
 }
 
+/** Remembers the chart's height from the draw, so leaving fullscreen restores it. */
+function toggleFullscreen(chart: HTMLElement, tools: HTMLElement, button: HTMLButtonElement): void {
+  const plot = tools.parentElement!;
+  const on = !plot.classList.contains("plot-full");
+  plot.classList.toggle("plot-full", on);
+  button.setAttribute("aria-pressed", String(on));
+  button.textContent = on ? "Exit fullscreen" : "Fullscreen";
+  if (on) chart.dataset.height = chart.style.height;
+  chart.style.height = on ? "" : (chart.dataset.height ?? "");
+  // Plotly sizes to its box once; ask it to measure again after the layout change.
+  void import("plotly.js-basic-dist-min").then(({ default: Plotly }) => Plotly.relayout(chart, { autosize: true }));
+}
+
 /** Buttons beside the chart replace Plotly's own toolbar. */
 export function setupTools(
   chart: HTMLElement,
@@ -143,11 +156,20 @@ export function setupTools(
   report: (message: string, ok?: boolean) => void,
 ): void {
   const buttons = [...tools.querySelectorAll<HTMLButtonElement>("button")];
+  // Esc leaves fullscreen.
+  document.addEventListener("keydown", (event) => {
+    const on = tools.parentElement?.classList.contains("plot-full");
+    if (event.key === "Escape" && on) tools.querySelector<HTMLButtonElement>("[data-tool=fullscreen]")!.click();
+  });
   tools.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest("button");
     if (!button) return;
     const { default: Plotly } = await import("plotly.js-basic-dist-min");
     const tool = button.dataset.tool!;
+    if (tool === "fullscreen") {
+      toggleFullscreen(chart, tools, button);
+      return;
+    }
     if (tool === "export") {
       try {
         const path = await save({ defaultPath: "plot.png", filters: [{ name: "PNG", extensions: ["png"] }] });
@@ -180,6 +202,6 @@ export function setupTools(
       return;
     }
     await Plotly.relayout(chart, { dragmode: tool });
-    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    buttons.forEach((b) => b.dataset.tool !== "fullscreen" && b.setAttribute("aria-pressed", String(b === button)));
   });
 }

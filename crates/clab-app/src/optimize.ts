@@ -179,7 +179,7 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
 /** `model.toml` gives `model-optimized.json` unless the user chooses another file. */
 const defaultOutput = (problem: string) => problem.replace(/\.toml$/i, "") + "-optimized.json";
 
-export function setupOptimize(openInSolve: (path: string) => void) {
+export function setupOptimize(openInSolve: (path: string) => void, openInInspect: (path: string) => void) {
     const form = document.querySelector<HTMLFormElement>("#optimize-form")!;
     const status = document.querySelector<HTMLElement>("#optimize-status")!;
     const log = document.querySelector<HTMLElement>("#optimize-log")!;
@@ -188,6 +188,7 @@ export function setupOptimize(openInSolve: (path: string) => void) {
     const sectionsRoot = document.querySelector<HTMLElement>("#optimize-sections")!;
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     const stop = document.querySelector<HTMLButtonElement>("#optimize-stop")!;
+    const view = document.querySelector<HTMLButtonElement>("#optimize-view")!;
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 
     /** Suggestions: model results and design variables follow the models. */
@@ -490,6 +491,7 @@ export function setupOptimize(openInSolve: (path: string) => void) {
         if (!design && !(await confirmMidpoint(problem))) return;
 
         stopped = false;
+        view.hidden = true;
         submit.disabled = true;
         stop.hidden = false;
         log.textContent = "";
@@ -513,6 +515,12 @@ export function setupOptimize(openInSolve: (path: string) => void) {
             const { outcome } = await invoke<{ outcome: Outcome }>("run_optimize", { request, onLine });
             if (outcome.exit_code === 0) {
                 show(dryRun ? "Evaluated" : `Optimized, result in ${output}`);
+                if (output) {
+                    // Optimize wrote one solution per model beside the result; the first model is shown.
+                    const alias = Object.keys(problem.models)[0];
+                    view.onclick = () => openInInspect(output.replace(/\.json$/i, `-${alias}-solution.json`));
+                    view.hidden = false;
+                }
             } else {
                 show(stopped ? "Stopped" : (errorLine(outcome.stderr) ?? `clab exited with ${outcome.exit_code}`), false);
             }

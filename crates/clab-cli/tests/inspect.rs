@@ -310,7 +310,6 @@ fn summarizes_a_solver_solution() {
         text.contains("steps: 2\ntime: 0.0000 to 1.0000\nbodies: 1\n"),
         "{text}"
     );
-    assert!(text.contains("5.0000"), "{text}");
 }
 
 #[test]
