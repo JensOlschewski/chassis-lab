@@ -175,7 +175,6 @@ fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>)
                 "summary": summary,
                 "signals": solution::plot_signals(solution)?,
                 "frames": frames,
-                "colors": layout.as_ref().map(ViewLayout::colors),
             })
         );
     } else if view.is_some() {

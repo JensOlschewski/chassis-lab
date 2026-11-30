@@ -3,7 +3,7 @@ import { setupBrowse } from "./browse";
 import { colorFor } from "./colors";
 import { AXIS, Curve, SignalInfo, Signals, Summary, drawChart, labelOf, setupTools } from "./chart";
 import { setupReport } from "./report";
-import type { Colors, Viewer, ViewFrame } from "./viewer";
+import type { Viewer, ViewFrame } from "./viewer";
 import { describe, errorLine, run } from "./worker";
 
 interface Choice {
@@ -20,8 +20,6 @@ interface SolutionResult {
   signals: Signals;
   /** Null for solutions without body data. */
   frames: ViewFrame[] | null;
-  /** Colors of the view file; null without one. */
-  colors?: Colors | null;
 }
 
 const isSolution = (result: object): result is SolutionResult => "kind" in result && result.kind === "solution";
@@ -52,25 +50,10 @@ export function setupInspect() {
   const info = document.querySelector<HTMLElement>("#inspect-info")!;
   const summaryText = document.querySelector<HTMLElement>("#inspect-summary")!;
   const viewRoot = document.querySelector<HTMLElement>("#inspect-view")!;
-  const viewBar = document.querySelector<HTMLElement>("#inspect-viewbar")!;
-  const viewOn = document.querySelector<HTMLButtonElement>("#inspect-view-on")!;
-  const viewShown = () => viewOn.getAttribute("aria-pressed") === "true";
-  /** A checkbox reveals its path field; unchecking clears the path so it no longer applies. */
-  const optional = (box: string, field: string, input: HTMLInputElement, changed: () => void) => {
-    const check = document.querySelector<HTMLInputElement>(box)!;
-    const row = document.querySelector<HTMLElement>(field)!;
-    check.addEventListener("change", () => {
-      row.hidden = !check.checked;
-      if (!check.checked && input.value) {
-        input.value = "";
-        changed();
-      }
-    });
-    return (on: boolean) => {
-      check.checked = on;
-      row.hidden = !on;
-    };
-  };
+  const viewerSection = document.querySelector<HTMLDetailsElement>("#inspect-viewer-section")!;
+  const plotSection = document.querySelector<HTMLDetailsElement>("#inspect-plot-section")!;
+  /** A folded viewer draws nothing and holds no GPU resources. */
+  const viewShown = () => viewerSection.open;
   const layout = form.elements.namedItem("view") as HTMLInputElement;
   const curvesRoot = document.querySelector<HTMLElement>("#curves")!;
   const addButton = document.querySelector<HTMLButtonElement>("#add-curve")!;
@@ -83,7 +66,7 @@ export function setupInspect() {
   let solution: Signals | null = null;
   let viewer: Viewer | null = null;
   let scene: ViewFrame[] | null = null;
-  let sceneColors: Colors = {};
+  let drawTurn = 0;
 
   const show = (message: string, ok = true) => {
     status.textContent = message;
@@ -216,41 +199,41 @@ export function setupInspect() {
     info.hidden = true;
     summaryText.hidden = true;
     drawScene(null);
-    viewBar.hidden = true;
+    viewerSection.hidden = true;
+    viewerSection.open = true;
+    plotSection.open = true;
     layout.value = "";
-    showLayout(false);
-    viewOn.setAttribute("aria-pressed", "true");
     solution = null;
     curvesRoot.replaceChildren();
   };
 
   /** Replaces the 3D view; `null`, or the Viewer button off, leaves none. */
-  async function drawScene(frames: ViewFrame[] | null, colors: Colors = {}): Promise<void> {
+  async function drawScene(frames: ViewFrame[] | null): Promise<void> {
     viewer?.destroy();
     viewer = null;
+    const turn = ++drawTurn;
     scene = frames;
-    sceneColors = colors;
     viewRoot.hidden = !frames || !viewShown();
     if (viewRoot.hidden) return;
     const { createViewer } = await import("./viewer");
-    viewer = createViewer(viewRoot, frames!, undefined, colors);
+    // A newer draw (folding, a new file) started while the module loaded: it wins.
+    if (turn !== drawTurn) return;
+    viewer = createViewer(viewRoot, frames!);
   }
 
-  viewOn.addEventListener("click", () => {
-    viewOn.setAttribute("aria-pressed", String(!viewShown()));
-    void drawScene(scene, sceneColors);
+  viewerSection.addEventListener("toggle", () => {
+    if (viewShown() !== !!viewer) void drawScene(scene);
   });
   const reloadScene = async () => {
     try {
       const result = await inspect<SolutionResult>(file.value, [], layout.value.trim() || undefined);
-      await drawScene(result.frames, result.colors ?? {});
+      await drawScene(result.frames);
       show("");
     } catch (error) {
       show(String(error), false);
     }
   };
   layout.addEventListener("change", reloadScene);
-  const showLayout = optional("#inspect-layout-on", "#inspect-layout-field", layout, reloadScene);
 
   /** Lists the file's signals and starts with one default row; false if that failed. */
   async function loadSignals(): Promise<boolean> {
@@ -263,10 +246,13 @@ export function setupInspect() {
       if (isSolution(result)) {
         solution = result.signals;
         signals = solution.signals;
-        summaryText.textContent = result.summary;
+        summaryText.textContent = result.summary.trim();
         summaryText.hidden = false;
-        viewBar.hidden = !result.frames;
-        await drawScene(result.frames, result.colors ?? {});
+        // The viewer leads; the plot waits folded until asked for.
+        viewerSection.hidden = !result.frames;
+        viewerSection.open = !!result.frames;
+        plotSection.open = !result.frames;
+        await drawScene(result.frames);
       } else {
         signals = result.signals;
         showInfo(result.summary);

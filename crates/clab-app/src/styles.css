@@ -150,7 +150,6 @@ button.primary {
 .curve select { flex: 1; min-width: 0; }
 .curve select[name=panel] { flex: none; }
 .swatch { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-#add-curve { align-self: flex-start; }
 legend { margin-bottom: 6px; padding: 0; font-size: 0.9rem; font-weight: 500; }
 .inputs { display: flex; flex-direction: column; gap: 8px; }
 .input-row { display: flex; gap: 8px; align-items: center; }
@@ -178,6 +177,8 @@ legend { margin-bottom: 6px; padding: 0; font-size: 0.9rem; font-weight: 500; }
 .show-plots { margin-left: 12px; padding: 2px 8px; font-size: 0.75rem; }
 .tools { display: flex; flex-direction: column; gap: 6px; }
 .tools button[aria-pressed=true] { border-color: var(--text); }
+.plot.plot-full { position: fixed; inset: 0; z-index: 10; margin: 0; padding: 12px; background: var(--bg); }
+.plot.plot-full .chart { height: 100%; align-self: stretch; }
 .info { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); font-size: 0.8125rem; }
 .info[hidden] { display: none; }
 .viewer { margin: 12px 0; outline: none; }
@@ -192,10 +193,14 @@ legend { margin-bottom: 6px; padding: 0; font-size: 0.9rem; font-weight: 500; }
 .viewer-bar input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; border: 0; background: var(--accent); }
 .viewer-bar input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--fill); }
 .viewer-bar input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--accent); }
-#inspect-viewbar { display: grid; justify-items: start; gap: 8px; margin: 12px 0 0; }
-#inspect-view-on[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
-#inspect-viewbar[hidden] { display: none; }
-#inspect-viewbar label[id] { justify-self: stretch; }
+#inspect-viewbar { margin: 0 0 8px; }
+#inspect-signals > details[hidden] { display: none; }
+/* The form's 16px gap would add to the section margin; Optimize's sections have only the margin. */
+#inspect-signals { gap: 0; }
+#inspect-signals > .info { margin-bottom: 12px; }
+#inspect-plot-section > .actions { margin-top: 12px; }
+#inspect-plot-section [data-add] { margin: 6px 0 4px; }
+#inspect-signals .viewer { margin: 6px 0 8px; }
 .viewer-bar button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); }
 .viewer-axis { position: absolute; left: 0; top: 0; margin: -0.6em 0 0 -0.3em; font: 600 0.75rem sans-serif; pointer-events: none; }
 .viewer-bar input[type=range].viewer-speed { flex: none; width: 120px; min-width: 0; margin-left: -4px; }
@@ -259,11 +264,11 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 .grid input[data-kind=expression], .grid input[data-kind=text] { text-align: left; font-variant-numeric: normal; }
 .grid input:disabled { color: var(--muted); opacity: 1; background: transparent; }
 .grid-scroll { overflow-x: auto; }
-#solve-sections details, #optimize-sections details { margin-bottom: 8px; }
-#solve-sections summary, #optimize-sections summary { cursor: pointer; margin: 6px 0; list-style: none; }
-#solve-sections summary::-webkit-details-marker, #optimize-sections summary::-webkit-details-marker { display: none; }
-#solve-sections summary::before, #optimize-sections summary::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform 0.1s; }
-#solve-sections details[open] > summary::before, #optimize-sections details[open] > summary::before { transform: rotate(90deg); }
+#solve-sections details, #optimize-sections details, #inspect-signals > details { margin-bottom: 8px; }
+#solve-sections summary, #optimize-sections summary, #inspect-signals > details > summary { cursor: pointer; margin: 6px 0; list-style: none; }
+#solve-sections summary::-webkit-details-marker, #optimize-sections summary::-webkit-details-marker, #inspect-signals > details > summary::-webkit-details-marker { display: none; }
+#solve-sections summary::before, #optimize-sections summary::before, #inspect-signals > details > summary::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform 0.1s; }
+#solve-sections details[open] > summary::before, #optimize-sections details[open] > summary::before, #inspect-signals > details[open] > summary::before { transform: rotate(90deg); }
 .actions { align-items: center; }
 #optimize-adjusted[hidden] { display: none; }
 #optimize-sections .grid td:last-child { width: 1%; white-space: nowrap; text-align: center; }
@@ -295,3 +300,7 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 .help-dialog dt { color: var(--muted); }
 .help-dialog dd { margin: 0; }
 .help-dialog menu { display: flex; justify-content: flex-end; margin: 14px 0 0; padding: 0; }
+
+/* "+ Add ..." actions are quiet accent-colored text, not boxed buttons. */
+[data-add], #add-curve, #add-input { padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: 0.8125rem; font-weight: 500; text-align: left; }
+[data-add]:hover:not(:disabled), #add-curve:hover:not(:disabled), #add-input:hover:not(:disabled) { text-decoration: underline; }

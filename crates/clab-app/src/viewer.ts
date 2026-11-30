@@ -16,9 +16,6 @@ export interface ViewFrame {
   joints: { label: string; i: Vec3; j: Vec3 }[];
 }
 
-/** Body colors from the view file, by body name; the rest use the default palette. */
-export type Colors = Record<string, string>;
-
 export interface Viewer {
   destroy(): void;
 }
@@ -112,8 +109,7 @@ function write({ geometry }: THREE.Object3D & { geometry: THREE.BufferGeometry }
 }
 
 /** Draws `frames` into `parent` with playback controls and mouse orbit, pan and zoom. */
-export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?: (body: number | null) => void, colors: Colors = {}): Viewer {
-  const bodyColor = (body: number) => colors[frames[0].bodies[body].label] ?? colorFor(body + 1);
+export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?: (body: number | null) => void): Viewer {
   const last = frames.length - 1;
   /** The fastest playback shows the whole run in a second, but never less than 100 fps. */
   const maxFps = Math.max(FPS.floor, frames.length);
@@ -191,7 +187,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
 
   const scene = new THREE.Scene();
   const bodyLines = segmentLines(
-    frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(bodyColor(body)))),
+    frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(colorFor(body + 1)))),
   );
   // Body `b` owns segments `first[b]` up to `first[b + 1]` of `bodyLines`.
   const first = frames[0].bodies.reduce((starts, { segments }) => [...starts, starts[starts.length - 1] + segments.length], [0]);
@@ -200,7 +196,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   function paintBodies() {
     const colors = bodyLines.geometry.getAttribute("color") as THREE.BufferAttribute;
     frames[0].bodies.forEach((_, body) => {
-      const color = new THREE.Color(bodyColor(body));
+      const color = new THREE.Color(colorFor(body + 1));
       for (let vertex = 2 * first[body]; vertex < 2 * first[body + 1]; vertex++) colors.setXYZ(vertex, color.r, color.g, color.b);
     });
     colors.needsUpdate = true;

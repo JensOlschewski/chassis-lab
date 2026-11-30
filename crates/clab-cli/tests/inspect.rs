@@ -352,21 +352,6 @@ fn solution_json_carries_frames_for_the_chosen_layout() {
     );
 
     fs::write(
-        &layout,
-        r##"{"bodies": {"Link": {"points": ["A"], "color": "#ff0000"}}}"##,
-    )
-    .unwrap();
-    let value = inspect_json(&path, &["--view", layout]);
-    assert_eq!(value["colors"]["Link"], "#ff0000");
-    fs::write(
-        &layout,
-        r#"{"bodies": {"Link": {"points": ["A"], "color": "red"}}}"#,
-    )
-    .unwrap();
-    let output = inspect(&path, &["--json", "--view", layout]);
-    assert!(String::from_utf8_lossy(&output.stderr).contains("must be like #e41a1c"));
-
-    fs::write(
         directory.path().join("bad.json"),
         r#"{"bodies": {"Nope": {"points": []}}}"#,
     )

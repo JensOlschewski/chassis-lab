@@ -149,8 +149,6 @@ clab inspect reports/solution.json --view [VIEW_FILE]
   layout.
 - `--json` returns JSON. For solutions, it includes the summary, signals, and
   viewer frames; `--view FILE` selects the frame layout.
-- A view file may set a body color for the app viewer, `#rgb` or `#rrggbb`:
-  `"bodies": {"B1_Link": {"points": [...], "color": "#e41a1c"}}`.
 
 ### 📊 clab analyze
 
