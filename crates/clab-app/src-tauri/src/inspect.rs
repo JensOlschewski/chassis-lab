@@ -12,9 +12,6 @@ pub struct InspectRequest {
     /// Layout file for the solution viewer; ignored for HDF5.
     #[serde(default)]
     view: Option<PathBuf>,
-    /// Optimize result whose packaging volumes the viewer draws; solutions only.
-    #[serde(default)]
-    volumes: Option<PathBuf>,
 }
 
 impl InspectRequest {
@@ -37,13 +34,6 @@ impl InspectRequest {
         {
             args.extend(["--view".into(), clean_path(view).into()]);
         }
-        if let Some(volumes) = self
-            .volumes
-            .as_ref()
-            .filter(|volumes| !volumes.as_os_str().is_empty())
-        {
-            args.extend(["--volumes".into(), clean_path(volumes).into()]);
-        }
         args.push(file.into());
         args
     }
@@ -58,7 +48,6 @@ mod tests {
             file: PathBuf::from("\"/data/run.h5\" "),
             signals: signals.iter().map(|signal| signal.to_string()).collect(),
             view: None,
-            volumes: None,
         }
     }
 
@@ -72,21 +61,6 @@ mod tests {
             "--json",
             "--view",
             "/data/layout.json",
-            "/data/solution.json",
-        ];
-        assert_eq!(request.args(), expected.map(OsString::from));
-    }
-
-    #[test]
-    fn passes_the_volumes_result_before_the_file() {
-        let mut request = request(&[]);
-        request.file = "/data/solution.json".into();
-        request.volumes = Some(PathBuf::from("/data/optimized.json"));
-        let expected = [
-            "inspect",
-            "--json",
-            "--volumes",
-            "/data/optimized.json",
             "/data/solution.json",
         ];
         assert_eq!(request.args(), expected.map(OsString::from));

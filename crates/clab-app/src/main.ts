@@ -32,9 +32,9 @@ setupOptimize(
     showPane("solve");
     void openModel(path);
   },
-  (path, volumes) => {
+  (path) => {
     showPane("inspect");
-    void inspect.show(path, undefined, volumes);
+    void inspect.show(path);
   },
 );
 setupConvert();

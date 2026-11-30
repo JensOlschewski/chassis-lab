@@ -46,12 +46,6 @@ else
     result = run_mks_optimizer(problem, design, start);
 end
 
-% boundary mesh of each volume for the app viewer (triangles 0-based)
-for name = string(fieldnames(problem.volumeData))'
-    vol = problem.volumeData.(name);
-    result.volumes.(name) = struct('vertices', vol.V, 'triangles', vol.F - 1);
-end
-
 fid = fopen(outJson, 'w');
 fwrite(fid, jsonencode(result, 'PrettyPrint', true));
 fclose(fid);

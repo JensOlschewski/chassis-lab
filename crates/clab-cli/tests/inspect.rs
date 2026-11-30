@@ -351,10 +351,13 @@ fn solution_json_carries_frames_for_the_chosen_layout() {
         1
     );
 
-    fs::write(&layout, r##"{"bodies": {"Link": {"points": ["A"], "color": "#ff0000"}}, "volumes": {"v": {"color": "#00f"}}}"##).unwrap();
+    fs::write(
+        &layout,
+        r##"{"bodies": {"Link": {"points": ["A"], "color": "#ff0000"}}}"##,
+    )
+    .unwrap();
     let value = inspect_json(&path, &["--view", layout]);
-    assert_eq!(value["colors"]["bodies"]["Link"], "#ff0000");
-    assert_eq!(value["colors"]["volumes"]["v"], "#00f");
+    assert_eq!(value["colors"]["Link"], "#ff0000");
     fs::write(
         &layout,
         r#"{"bodies": {"Link": {"points": ["A"], "color": "red"}}}"#,
@@ -371,26 +374,6 @@ fn solution_json_carries_frames_for_the_chosen_layout() {
     let bad = directory.path().join("bad.json");
     let output = inspect(&path, &["--json", "--view", bad.to_str().unwrap()]);
     assert!(String::from_utf8_lossy(&output.stderr).contains("no body `Nope`"));
-}
-
-#[test]
-fn solution_json_carries_the_volumes_of_an_optimize_result() {
-    let directory = tempdir().unwrap();
-    let path = directory.path().join("solution.json");
-    fs::write(&path, r#"{"format": 2, "time": [0.0], "bodies": {}}"#).unwrap();
-    let result = directory.path().join("optimized.json");
-    fs::write(
-        &result,
-        r#"{"volumes": {"rl": {"vertices": [[0,0,0],[1,0,0],[0,1,0]], "triangles": [[0,1,2]]}}}"#,
-    )
-    .unwrap();
-    let value = inspect_json(&path, &["--volumes", result.to_str().unwrap()]);
-    assert_eq!(value["volumes"]["rl"]["triangles"][0][2], 2);
-    assert!(inspect_json(&path, &[])["volumes"].is_null());
-
-    fs::write(&result, "{}").unwrap();
-    let output = inspect(&path, &["--json", "--volumes", result.to_str().unwrap()]);
-    assert!(String::from_utf8_lossy(&output.stderr).contains("has no volumes"));
 }
 
 #[test]

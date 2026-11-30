@@ -16,14 +16,8 @@ export interface ViewFrame {
   joints: { label: string; i: Vec3; j: Vec3 }[];
 }
 
-/** A packaging volume's boundary surface; constant over time. Triangles index `vertices`, 0-based. */
-export type Volumes = Record<string, { vertices: Vec3[]; triangles: [number, number, number][] }>;
-
-/** Colors from the view file, by body and volume name; the rest use the default palette. */
-export interface Colors {
-  bodies?: Record<string, string>;
-  volumes?: Record<string, string>;
-}
+/** Body colors from the view file, by body name; the rest use the default palette. */
+export type Colors = Record<string, string>;
 
 export interface Viewer {
   destroy(): void;
@@ -45,8 +39,6 @@ const PICK_PX = 8;
 const HIGHLIGHT = "#ffd400";
 /** The camera sits this many scene radii from its target; the scene always fits in front of it. */
 const REACH = 4;
-/** Volumes are context, so they stay faint. */
-const VOLUME_OPACITY = 0.2;
 
 /**
  * Directions from the target to the camera; the solver's z axis is up. The XY view is
@@ -67,7 +59,6 @@ const HELP: Help = [
   ["↑ ↓  + -", "speed"],
   ["l", "loop mode"],
   ["v", "labels"],
-  ["m", "show / hide volumes"],
   ["h", "hide selected body"],
   ["i", "isolate selected body"],
   ["a", "show all bodies"],
@@ -87,10 +78,9 @@ function* positions({ bodies, joints }: ViewFrame): Generator<Vec3> {
   for (const joint of joints) yield* [joint.i, joint.j];
 }
 
-function boundingSphere(frames: ViewFrame[], volumes: Volumes = {}): THREE.Sphere {
+function boundingSphere(frames: ViewFrame[]): THREE.Sphere {
   const box = new THREE.Box3();
   for (const frame of frames) for (const [x, y, z] of positions(frame)) box.expandByPoint(new THREE.Vector3(x, y, z));
-  for (const { vertices } of Object.values(volumes)) for (const [x, y, z] of vertices) box.expandByPoint(new THREE.Vector3(x, y, z));
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   sphere.radius = Math.max(sphere.radius, 1e-6);
   return sphere;
@@ -122,9 +112,8 @@ function write({ geometry }: THREE.Object3D & { geometry: THREE.BufferGeometry }
 }
 
 /** Draws `frames` into `parent` with playback controls and mouse orbit, pan and zoom. */
-export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?: (body: number | null) => void, volumes: Volumes = {}, colors: Colors = {}): Viewer {
-  const bodyColor = (body: number) => colors.bodies?.[frames[0].bodies[body].label] ?? colorFor(body + 1);
-  const volumeColor = (name: string, k: number) => colors.volumes?.[name] ?? colorFor(frames[0].bodies.length + 1 + k);
+export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?: (body: number | null) => void, colors: Colors = {}): Viewer {
+  const bodyColor = (body: number) => colors[frames[0].bodies[body].label] ?? colorFor(body + 1);
   const last = frames.length - 1;
   /** The fastest playback shows the whole run in a second, but never less than 100 fps. */
   const maxFps = Math.max(FPS.floor, frames.length);
@@ -172,19 +161,6 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   views.append(...viewButtons);
   const bodyText = element("span", "", "viewer-body");
   viewBar.append(fpsText, speedSlider, modeText, views, bodyText);
-  const volumeNames = Object.keys(volumes);
-  const volumeBar = element("div", "", "viewer-bar");
-  const volumeChecks = volumeNames.map((name, k) => {
-    const label = element("label", "", "check");
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = true;
-    label.append(box, ` ${name}`);
-    label.style.color = volumeColor(name, k);
-    return box;
-  });
-  volumeBar.append(element("span", "Volumes"), ...volumeChecks.map((box) => box.parentElement!));
-  volumeBar.hidden = volumeNames.length === 0;
   const showHelp = setupHelp(document.querySelector<HTMLDialogElement>("#viewer-help")!);
   const openHelp = () => showHelp("Viewer", "Shortcuts work while the pointer is over the viewer.", HELP);
   const fullButton = button("⛶", "Fullscreen (s; Esc leaves)", () => toggleFullscreen());
@@ -198,7 +174,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   const helpButton = helpMark("Viewer shortcuts", openHelp);
   helpButton.classList.add("viewer-help-mark");
   stage.append(helpButton);
-  root.append(stage, playbackBar, viewBar, volumeBar);
+  root.append(stage, playbackBar, viewBar);
   parent.replaceChildren(root);
 
   // No multisampling: it is what makes software-rendered WebGL (WSL) slow, and thin lines gain little.
@@ -269,36 +245,6 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   origins.frustumCulled = false;
   scene.add(bodyLines, jointLines, origins, highlight, highlightEnds);
 
-  // Translucent surface plus its sharp edges; the full triangle wireframe of a mesh is only noise.
-  const volumeMeshes = volumeNames.map((name, k) => {
-    const { vertices, triangles } = volumes[name];
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices.flat(), 3));
-    geometry.setIndex(triangles.flat());
-    const color = volumeColor(name, k);
-    const surface = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color, transparent: true }));
-    surface.frustumCulled = edges.frustumCulled = false;
-    scene.add(surface, edges);
-    return { surface, edges };
-  });
-  function paintVolumes() {
-    const opacity = VOLUME_OPACITY;
-    volumeMeshes.forEach(({ surface, edges }, k) => {
-      (surface.material as THREE.Material).opacity = opacity;
-      (edges.material as THREE.Material).opacity = Math.min(1, 2 * opacity + 0.2);
-      surface.visible = edges.visible = volumeChecks[k].checked;
-    });
-    dirty = true;
-  }
-  function toggleVolumes() {
-    const on = !volumeChecks.some((box) => box.checked);
-    volumeChecks.forEach((box) => (box.checked = on));
-    paintVolumes();
-  }
-  volumeChecks.forEach((box) => box.addEventListener("change", () => (paintVolumes(), flush())));
-  paintVolumes();
-
   // The axes live in their own scene, drawn in a corner with the main camera's orientation.
   const TRIAD_SIZE = 90;
   const triadScene = new THREE.Scene().add(new THREE.AxesHelper(1));
@@ -326,7 +272,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     })),
   ].map((label) => ({ ...label, node: labelLayer.appendChild(element("span", label.text)) }));
 
-  const all = boundingSphere(frames, volumes);
+  const all = boundingSphere(frames);
   const target = (at: THREE.Vector3, direction: THREE.Vector3) => {
     controls.target.copy(at);
     camera.position.copy(at).addScaledVector(direction.normalize(), REACH * all.radius);
@@ -508,7 +454,6 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     "-": () => speed(-1),
     l: cycleLoop,
     v: toggleLabels,
-    m: toggleVolumes,
     h: hideSelected,
     i: isolate,
     a: showAll,
@@ -617,7 +562,6 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     destroy() {
       cancelAnimationFrame(frameId);
       observer.disconnect();
-      volumeMeshes.forEach(({ surface, edges }) => (surface.geometry.dispose(), edges.geometry.dispose()));
       dark.removeEventListener("change", applyTheme);
       controls.dispose();
       renderer.dispose();

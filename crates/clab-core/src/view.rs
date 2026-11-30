@@ -72,15 +72,6 @@ pub struct ViewLayout {
     bodies: BTreeMap<String, BodyLayout>,
     #[serde(default)]
     joints: bool,
-    /// Colors of packaging volumes by name, for the app viewer.
-    #[serde(default)]
-    volumes: BTreeMap<String, ColorLayout>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ColorLayout {
-    color: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -111,9 +102,8 @@ impl ViewLayout {
             .with_context(|| format!("cannot read view file {}", path.display()))?;
         let layout: Self = serde_json::from_str(&text)
             .with_context(|| format!("invalid view file {}", path.display()))?;
-        let colors = (layout.bodies.iter())
-            .filter_map(|(name, body)| Some((name, body.color.as_ref()?)))
-            .chain(layout.volumes.iter().map(|(name, v)| (name, &v.color)));
+        let colors =
+            (layout.bodies.iter()).filter_map(|(name, body)| Some((name, body.color.as_ref()?)));
         for (name, color) in colors {
             if !is_hex_color(color) {
                 bail!(
@@ -125,17 +115,12 @@ impl ViewLayout {
         Ok(layout)
     }
 
-    /// The colors the file sets: `{"bodies": {name: color}, "volumes": {name: color}}`.
+    /// The colors the file sets, by body name.
     pub fn colors(&self) -> Value {
         let bodies: BTreeMap<_, _> = (self.bodies.iter())
             .filter_map(|(name, body)| Some((name, body.color.as_ref()?)))
             .collect();
-        let volumes: BTreeMap<_, _> = self
-            .volumes
-            .iter()
-            .map(|(name, v)| (name, &v.color))
-            .collect();
-        serde_json::json!({"bodies": bodies, "volumes": volumes})
+        serde_json::json!(bodies)
     }
 
     pub fn shows_joints(&self) -> bool {
@@ -362,13 +347,9 @@ mod tests {
     #[test]
     fn layout_colors_are_listed_and_checked() {
         let layout = parse_layout(
-            r##"{"bodies": {"A": {"points": ["p"], "color": "#e41a1c"}, "B": {"points": ["q"]}},
-                "volumes": {"rl": {"color": "#0af"}}}"##,
+            r##"{"bodies": {"A": {"points": ["p"], "color": "#e41a1c"}, "B": {"points": ["q"]}}}"##,
         );
-        assert_eq!(
-            layout.colors(),
-            json!({"bodies": {"A": "#e41a1c"}, "volumes": {"rl": "#0af"}})
-        );
+        assert_eq!(layout.colors(), json!({"A": "#e41a1c"}));
         assert!(is_hex_color("#0af") && !is_hex_color("red") && !is_hex_color("#12"));
     }
 

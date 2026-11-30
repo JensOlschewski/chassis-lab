@@ -44,10 +44,6 @@ pub(crate) struct InspectArgs {
     /// picks the bodies and points to draw.
     #[arg(long, value_name = "FILE", num_args = 0..=1)]
     view: Option<Option<PathBuf>>,
-    /// Add the packaging volumes of a `clab optimize --json` result to the
-    /// `--json` output of a solver solution, for the app viewer.
-    #[arg(long, value_name = "RESULT", requires = "json")]
-    volumes: Option<PathBuf>,
 }
 
 pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
@@ -90,10 +86,7 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
                 &args.signal,
             );
         }
-        return inspect_solution(solution, args.json, args.view, args.volumes.as_deref());
-    }
-    if args.volumes.is_some() {
-        bail!("--volumes applies to solver solutions only");
+        return inspect_solution(solution, args.json, args.view);
     }
     if args.view.is_some() {
         bail!("--view applies to solver solutions only");
@@ -164,12 +157,7 @@ fn inspect_solution_signals(
     Ok(())
 }
 
-fn inspect_solution(
-    solution: &Value,
-    json: bool,
-    view: Option<Option<PathBuf>>,
-    volumes: Option<&Path>,
-) -> Result<()> {
+fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>) -> Result<()> {
     let layout = match &view {
         Some(Some(path)) => Some(ViewLayout::load(path)?),
         _ => None,
@@ -180,7 +168,6 @@ fn inspect_solution(
             .then(|| clab_core::view::frames_from_solution(solution, layout.as_ref()))
             .transpose()?;
         let summary = solution::render_summary(solution)?;
-        let volumes = volumes.map(volumes_of).transpose()?;
         println!(
             "{}",
             json!({
@@ -188,7 +175,6 @@ fn inspect_solution(
                 "summary": summary,
                 "signals": solution::plot_signals(solution)?,
                 "frames": frames,
-                "volumes": volumes,
                 "colors": layout.as_ref().map(ViewLayout::colors),
             })
         );
@@ -198,21 +184,6 @@ fn inspect_solution(
         print!("{}", solution::render_summary(solution)?);
     }
     Ok(())
-}
-
-/// The `volumes` (name → boundary vertices and triangles) of an optimize result.
-fn volumes_of(path: &Path) -> Result<Value> {
-    let text =
-        std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-    let mut result: Value = serde_json::from_str(&text)
-        .with_context(|| format!("{} is not valid JSON", path.display()))?;
-    match result.get_mut("volumes") {
-        Some(volumes) => Ok(volumes.take()),
-        None => bail!(
-            "{} has no volumes; it is not an optimize result with [volumes]",
-            path.display()
-        ),
-    }
 }
 
 /// Opens the terminal viewer; shared by `inspect --view` and `solve --view`.

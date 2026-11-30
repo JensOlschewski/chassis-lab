@@ -179,7 +179,7 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
 /** `model.toml` gives `model-optimized.json` unless the user chooses another file. */
 const defaultOutput = (problem: string) => problem.replace(/\.toml$/i, "") + "-optimized.json";
 
-export function setupOptimize(openInSolve: (path: string) => void, openInInspect: (path: string, volumes: string) => void) {
+export function setupOptimize(openInSolve: (path: string) => void, openInInspect: (path: string) => void) {
     const form = document.querySelector<HTMLFormElement>("#optimize-form")!;
     const status = document.querySelector<HTMLElement>("#optimize-status")!;
     const log = document.querySelector<HTMLElement>("#optimize-log")!;
@@ -518,7 +518,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
                 if (output) {
                     // Optimize wrote one solution per model beside the result; the first model is shown.
                     const alias = Object.keys(problem.models)[0];
-                    view.onclick = () => openInInspect(output.replace(/\.json$/i, `-${alias}-solution.json`), output);
+                    view.onclick = () => openInInspect(output.replace(/\.json$/i, `-${alias}-solution.json`));
                     view.hidden = false;
                 }
             } else {
