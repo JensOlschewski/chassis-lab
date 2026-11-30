@@ -102,6 +102,13 @@ function segmentLines(colors: THREE.Color[]) {
   return lines;
 }
 
+/**
+ * A segment's ends, lower z (then x) first. Dashes restart at the first end, so mirrored left and right
+ * parts, which run in opposite directions, would otherwise draw out of step in the xz view.
+ */
+const canonical = ([a, b]: [Vec3, Vec3]): [Vec3, Vec3] =>
+  a[2] - b[2] > 1e-6 || (Math.abs(a[2] - b[2]) <= 1e-6 && a[0] > b[0]) ? [b, a] : [a, b];
+
 function write({ geometry }: THREE.Object3D & { geometry: THREE.BufferGeometry }, points: Vec3[]) {
   const attribute = geometry.getAttribute("position") as THREE.BufferAttribute;
   for (let index = 0; index < points.length; index++) attribute.setXYZ(index, ...points[index]);
@@ -109,7 +116,13 @@ function write({ geometry }: THREE.Object3D & { geometry: THREE.BufferGeometry }
 }
 
 /** Draws `frames` into `parent` with playback controls and mouse orbit, pan and zoom. */
-export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?: (body: number | null) => void): Viewer {
+export function createViewer(
+  parent: HTMLElement,
+  frames: ViewFrame[],
+  onSelect?: (body: number | null) => void,
+  /** Same-shaped runs drawn dashed next to `frames`, stepped by the same index. */
+  others: ViewFrame[][] = [],
+): Viewer {
   const last = frames.length - 1;
   /** The fastest playback shows the whole run in a second, but never less than 100 fps. */
   const maxFps = Math.max(FPS.floor, frames.length);
@@ -239,7 +252,14 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   dark.addEventListener("change", applyTheme);
   applyTheme();
   origins.frustumCulled = false;
-  scene.add(bodyLines, jointLines, origins, highlight, highlightEnds);
+  const all = boundingSphere([...frames, ...others.flat()]);
+  // The other runs are ghosts: dashed lines in their bodies' colors, no joints or labels.
+  const ghosts = others.map((run) => {
+    const lines = segmentLines(frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(colorFor(body + 1)))));
+    lines.material = new THREE.LineDashedMaterial({ vertexColors: true, dashSize: all.radius * 0.03, gapSize: all.radius * 0.02 });
+    return { run, lines };
+  });
+  scene.add(bodyLines, jointLines, origins, highlight, highlightEnds, ...ghosts.map(({ lines }) => lines));
 
   // The axes live in their own scene, drawn in a corner with the main camera's orientation.
   const TRIAD_SIZE = 90;
@@ -268,7 +288,6 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     })),
   ].map((label) => ({ ...label, node: labelLayer.appendChild(element("span", label.text)) }));
 
-  const all = boundingSphere(frames);
   const target = (at: THREE.Vector3, direction: THREE.Vector3) => {
     controls.target.copy(at);
     camera.position.copy(at).addScaledVector(direction.normalize(), REACH * all.radius);
@@ -324,6 +343,15 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     // A hidden body's segments collapse to its origin, which draws nothing.
     write(bodyLines, frame.bodies.flatMap(({ origin, segments }, body) => (hidden.has(body) ? segments.flatMap(() => [origin, origin]) : segments.flat())));
     write(jointLines, frame.joints.flatMap(({ i, j }) => [i, j]));
+    for (const { run, lines } of ghosts) {
+      const ends = run[Math.min(index, run.length - 1)].bodies.flatMap(({ segments }) => segments.flatMap(canonical));
+      write(lines, ends);
+      // three's own computeLineDistances accumulates along the whole buffer; each segment must start its dashes at 0.
+      const along = Float32Array.from({ length: ends.length }, (_, end) =>
+        end % 2 ? Math.hypot(...(ends[end].map((c, axis) => c - ends[end - 1][axis]) as Vec3)) : 0,
+      );
+      lines.geometry.setAttribute("lineDistance", new THREE.BufferAttribute(along, 1));
+    }
     const shown = frame.bodies.filter((_, body) => !hidden.has(body));
     write(origins, shown.map(({ origin }) => origin));
     origins.geometry.setDrawRange(0, shown.length);

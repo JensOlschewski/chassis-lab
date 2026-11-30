@@ -2,7 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { setupBrowse } from "./browse";
 import { colorFor } from "./colors";
 import { AXIS, Curve, SignalInfo, Signals, Summary, drawChart, labelOf, setupTools } from "./chart";
-import { setupReport } from "./report";
+import { roleOf, setupReport } from "./report";
+import { pick } from "./browse";
 import type { Viewer, ViewFrame } from "./viewer";
 import { describe, errorLine, run } from "./worker";
 
@@ -23,6 +24,9 @@ interface SolutionResult {
 }
 
 const isSolution = (result: object): result is SolutionResult => "kind" in result && result.kind === "solution";
+
+/** Line styles of the Candidates; the Baseline is solid. */
+const DASHES = ["dash", "dot", "dashdot"];
 
 async function inspect<T>(file: string, signals: string[], view?: string): Promise<T> {
   const outcome = await run("run_inspect", { file, signals, view });
@@ -57,6 +61,9 @@ export function setupInspect() {
   const layout = form.elements.namedItem("view") as HTMLInputElement;
   const curvesRoot = document.querySelector<HTMLElement>("#curves")!;
   const addButton = document.querySelector<HTMLButtonElement>("#add-curve")!;
+  const compareRoot = document.querySelector<HTMLElement>("#compare-files")!;
+  const compareBox = document.querySelector<HTMLElement>("#inspect-compare")!;
+  const compareButton = document.querySelector<HTMLButtonElement>("#add-compare")!;
   const file = pathForm.elements.namedItem("file") as HTMLInputElement;
   const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
 
@@ -66,7 +73,10 @@ export function setupInspect() {
   let solution: Signals | null = null;
   let viewer: Viewer | null = null;
   let scene: ViewFrame[] | null = null;
+  /** The Candidates' frames, drawn dashed in the viewer. */
+  let ghosts: ViewFrame[][] = [];
   let drawTurn = 0;
+  let ghostTurn = 0;
 
   const show = (message: string, ok = true) => {
     status.textContent = message;
@@ -205,6 +215,9 @@ export function setupInspect() {
     layout.value = "";
     solution = null;
     curvesRoot.replaceChildren();
+    compareRoot.replaceChildren();
+    compareBox.hidden = true;
+    ghosts = [];
   };
 
   /** Replaces the 3D view; `null`, or the Viewer button off, leaves none. */
@@ -218,7 +231,7 @@ export function setupInspect() {
     const { createViewer } = await import("./viewer");
     // A newer draw (folding, a new file) started while the module loaded: it wins.
     if (turn !== drawTurn) return;
-    viewer = createViewer(viewRoot, frames!);
+    viewer = createViewer(viewRoot, frames!, undefined, ghosts);
   }
 
   viewerSection.addEventListener("toggle", () => {
@@ -227,8 +240,8 @@ export function setupInspect() {
   const reloadScene = async () => {
     try {
       const result = await inspect<SolutionResult>(file.value, [], layout.value.trim() || undefined);
-      await drawScene(result.frames);
-      show("");
+      scene = result.frames;
+      await loadGhosts();
     } catch (error) {
       show(String(error), false);
     }
@@ -263,6 +276,7 @@ export function setupInspect() {
       choices = [{ value: AXIS, text: AXIS }, ...sorted];
       addRow();
       updateRemoveButtons();
+      compareBox.hidden = !solution;
       submit.disabled = false;
       addButton.disabled = false;
       show(`${signals.length} signals`);
@@ -291,6 +305,92 @@ export function setupInspect() {
     await open();
   });
 
+  /** A Candidate file to draw next to the main file (the Baseline), named like in Analyze. */
+  function addCompareRow(): void {
+    const row = document.createElement("div");
+    row.className = "input-row";
+    const name = document.createElement("input");
+    name.className = "name";
+    name.placeholder = "name (optional)";
+    name.ariaLabel = "Name";
+    name.maxLength = 64;
+    const path = document.createElement("input");
+    path.className = "path";
+    path.placeholder = "solver solution .json";
+    path.addEventListener("change", () => void loadGhosts());
+    path.ariaLabel = "Candidate file";
+    const browse = document.createElement("button");
+    browse.type = "button";
+    browse.textContent = "Browse…";
+    browse.addEventListener("click", async () => {
+      const picked = await pick(false, ["json"]);
+      if (!picked) return;
+      path.value = picked;
+      path.dispatchEvent(new Event("change"));
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.ariaLabel = "Remove file";
+    remove.addEventListener("click", () => {
+      row.remove();
+      void loadGhosts();
+    });
+    row.append(name, path, browse, remove);
+    compareRoot.append(row);
+    path.focus();
+  }
+  compareButton.addEventListener("click", addCompareRow);
+
+  /** Loads the Candidates' frames (same view layout) and redraws the viewer; a mismatch is named and skipped. */
+  async function loadGhosts(): Promise<void> {
+    const turn = ++ghostTurn;
+    const found: ViewFrame[][] = [];
+    const problems: string[] = [];
+    const shape = (frame: ViewFrame) => frame.bodies.map(({ segments }) => segments.length).join();
+    for (const row of compareRoot.querySelectorAll<HTMLElement>(".input-row")) {
+      const [nameInput, pathInput] = row.querySelectorAll("input");
+      const path = pathInput.value.trim();
+      if (!path) continue;
+      const label = nameInput.value.trim() || path;
+      try {
+        const result = await inspect<SolutionResult | object>(path, [], layout.value.trim() || undefined);
+        if (!isSolution(result) || !result.frames) problems.push(`${label}: no bodies to draw`);
+        else if (!scene || shape(result.frames[0]) !== shape(scene[0])) problems.push(`${label}: bodies differ from the main file`);
+        else found.push(result.frames);
+      } catch (error) {
+        problems.push(`${label}: ${error}`);
+      }
+    }
+    if (turn !== ghostTurn) return;
+    ghosts = found;
+    await drawScene(scene);
+    show(problems.join("; "), problems.length === 0);
+  }
+
+  /** Curves for the main file and each Candidate; a signal a Candidate lacks is skipped and named in `missing`. */
+  async function comparedCurves(curves: Curve[]): Promise<{ curves: Curve[]; missing: string[] }> {
+    const rows = [...compareRoot.querySelectorAll<HTMLElement>(".input-row")];
+    if (rows.length === 0) return { curves, missing: [] };
+    const missing: string[] = [];
+    const out: Curve[] = curves.map((curve) => ({ ...curve, series: roleOf(0) }));
+    for (const [index, row] of rows.entries()) {
+      const [nameInput, pathInput] = row.querySelectorAll("input");
+      const label = nameInput.value.trim() || roleOf(index + 1);
+      const path = pathInput.value.trim();
+      if (!path) throw new Error(`${label}: choose a file`);
+      const result = await inspect<SolutionResult | object>(path, []);
+      if (!isSolution(result)) throw new Error(`${label}: not a solver solution`);
+      const has = (name: string) => name === AXIS || result.signals.signals.some((signal) => signal.name === name);
+      for (const curve of curves) {
+        const lacking = [curve.x, curve.y].filter((name) => !has(name));
+        if (lacking.length) missing.push(`${lacking.join(", ")} not in ${label}`);
+        else out.push({ ...curve, data: result.signals, series: label, dash: DASHES[index % DASHES.length] });
+      }
+    }
+    return { curves: out, missing: [...new Set(missing)] };
+  }
+
   async function plotCurves(): Promise<void> {
     const curves = selectedCurves();
     if (curves.length === 0) return show("Tick at least one curve", false);
@@ -300,12 +400,13 @@ export function setupInspect() {
       const names = new Set(curves.flatMap(({ x, y }) => [x, y]));
       names.delete(AXIS);
       const data = solution ?? (await inspect<Signals>(file.value, [...names]));
+      const compared = await comparedCurves(curves);
       plot.hidden = false;
       const pressed = document.querySelector<HTMLElement>("#inspect-tools [aria-pressed=true]");
       // Keep the tool the user picked across redraws.
-      axes = await drawChart(chart, data, curves, pressed?.dataset.tool);
+      axes = await drawChart(chart, data, compared.curves, pressed?.dataset.tool);
       footer.textContent = `File: ${file.value.trim()} · ${curves.length} curve${curves.length > 1 ? "s" : ""}`;
-      show("");
+      show(compared.missing.join("; "), compared.missing.length === 0);
     } catch (error) {
       show(String(error), false);
     } finally {

@@ -27,6 +27,10 @@ export interface Curve {
   y: string;
   panel: number;
   color: string;
+  /** Another file's signals, drawn dashed and named by `series`; the main file's when absent. */
+  data?: Signals;
+  series?: string;
+  dash?: string;
 }
 
 interface Series {
@@ -60,15 +64,16 @@ export function buildChart(data: Signals, curves: Curve[], text: string) {
   const sharedX = new Set(curves.map((curve) => curve.x)).size === 1;
 
   const traces = curves.map((curve) => {
-    const [xs, ys] = [seriesFor(data, curve.x), seriesFor(data, curve.y)];
+    const source = curve.data ?? data;
+    const [xs, ys] = [seriesFor(source, curve.x), seriesFor(source, curve.y)];
     const s = suffix(indexOf(curve));
     return {
       x: xs.values,
       y: ys.values,
-      name: `${ys.label} vs ${xs.label}`,
+      name: `${curve.series ? `${curve.series}: ` : ""}${ys.label} vs ${xs.label}`,
       type: "scatter",
       mode: "lines",
-      line: { color: curve.color, width: 1.5 },
+      line: { color: curve.color, width: 1.5, dash: curve.dash ?? "solid" },
       xaxis: `x${s}`,
       yaxis: `y${s}`,
     };
