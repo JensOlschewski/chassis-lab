@@ -149,7 +149,7 @@ clab inspect reports/solution.json --view [VIEW_FILE]
   layout.
 - In the app, "+ Add file to compare" in the Plot section draws every curve for
   more solver solutions too, e.g. a `clab solve` result against an optimized
-  `-solution.json`. The Candidates are dashed in the plot and drawn as dashed
+  `-solution.json`. The Candidates are dashed in the plot and drawn as translucent blue
   ghost bodies in the viewer (same bodies required); a signal missing in one is
   skipped and named in the status line.
 - `--json` returns JSON. For solutions, it includes the summary, signals, and
