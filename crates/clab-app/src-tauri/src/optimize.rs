@@ -252,7 +252,7 @@ mod tests {
 
     fn example() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../examples/suspension/problem.toml")
+            .join("../../../examples/mlta-example/problem.toml")
     }
 
     #[test]
@@ -262,7 +262,7 @@ mod tests {
         assert!(model.is_absolute() && model.ends_with("model-with-param.json"));
         assert_eq!(problem.design["HP_L_Z"], [426.38, 446.38]);
         assert_eq!(problem.optimizer.max_iterations, Some(100));
-        assert!(problem.volumes["rl_volume"].ends_with("volume.hmascii"));
+        assert!(problem.volumes["rl_volume"].ends_with("rl-volume.hmascii"));
         let signals: Vec<_> = problem.signals.keys().map(String::as_str).collect();
         assert_eq!(signals[..2], ["v_wc", "r_wcwp"], "file order is kept");
 
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn model_names_list_bodies_points_and_joints() {
         let model = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../examples/suspension/model.json");
+            .join("../../../examples/mlta-example/model.json");
         let names = model_names(&model).unwrap();
         assert!(
             names

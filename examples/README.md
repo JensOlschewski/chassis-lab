@@ -5,7 +5,7 @@ Run every command from the repository root.
 | Folder                          | For                                  | Files                                                      |
 | ------------------------------- | ------------------------------------ | ---------------------------------------------------------- |
 | `input/`, `mappings/`, `*.toml` | `clab convert`, `analyze`, `compare` | raw simulation and measurement data, run manifests, config |
-| `suspension/`                   | `clab solve`, `inspect`, `optimize`  | one suspension: model, design, view, optimization problem  |
+| `mlta-example/`                 | `clab solve`, `inspect`, `optimize`  | one suspension: model, design, view, optimization problem  |
 
 ## Convert, analyze, compare
 
@@ -42,7 +42,7 @@ manifest as `[[input.knc.longitudinal]]`.
 
 ## Solve, inspect, optimize
 
-`suspension/` holds one suspension (MLTA 1E2). It needs the MKS solver, see the
+`mlta-example/` holds one suspension (MLTA 1E2). It needs the MKS solver, see the
 README.
 
 | File                    | Role                                                  |
@@ -52,13 +52,13 @@ README.
 | `design.json`           | design point values                                   |
 | `view.json`             | which bodies and points the viewer draws              |
 | `problem.toml`          | optimization problem, see `docs/optimize-problem.md`  |
-| `volume.hmascii`        | packaging volume used by `problem.toml`               |
+| `rl-volume.hmascii`     | packaging volume used by `problem.toml`               |
 | `bushings/`             | bushing characteristics the models refer to           |
 
 ```bash
-clab solve examples/suspension/model.json --design examples/suspension/design.json --json reports/solution.json
-clab optimize examples/suspension/problem.toml --design examples/suspension/design.json --json reports/optimized.json
-clab inspect reports/solution.json --view examples/suspension/view.json
+clab solve examples/mlta-example/model.json --design examples/mlta-example/design.json --json reports/solution.json
+clab optimize examples/mlta-example/problem.toml --design examples/mlta-example/design.json --json reports/optimized.json
+clab inspect reports/solution.json --view examples/mlta-example/view.json
 ```
 
 Outputs go to `reports/`, which is gitignored.

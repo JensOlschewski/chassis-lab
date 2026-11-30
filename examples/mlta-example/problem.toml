@@ -28,7 +28,7 @@ value = "-epsilon_ast(mid_idx)"
 max_iterations = 100
 
 [volumes]
-rl_volume = "volume.hmascii"
+rl_volume = "rl-volume.hmascii"
 
 [constraints]
 min_epsilon = "epsilon(mid_idx) >= 10"

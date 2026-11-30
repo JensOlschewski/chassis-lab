@@ -167,7 +167,7 @@ fn real_solver_solves_example_model() {
     let runtime = runtime.as_path();
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("out.json");
-    let examples = root.join("examples/suspension");
+    let examples = root.join("examples/mlta-example");
     let model = examples.join("model.json");
     let design = examples.join("design.json");
     let args = [

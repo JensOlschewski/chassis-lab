@@ -221,8 +221,8 @@ Solve a multibody kinematic or compliant model defined in JSON.
 - `--force` to replace an existing solution file (needs `--json`).
 
 ```bash
-clab solve examples/suspension/model.json \
-    --design examples/suspension/design.json \
+clab solve examples/mlta-example/model.json \
+    --design examples/mlta-example/design.json \
     --json reports/solution.json
 ```
 
@@ -248,8 +248,8 @@ a TOML problem file.
 - `--yes` (`-y`) proceed without prompting when `--design` is not given.
 
 ```bash
-clab optimize examples/suspension/problem.toml \
-    --design examples/suspension/design.json \
+clab optimize examples/mlta-example/problem.toml \
+    --design examples/mlta-example/design.json \
     --json reports/optimized.json
 ```
 
