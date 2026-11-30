@@ -7,6 +7,7 @@ function values = evaluateProblem(problem, designDic)
 % ones of the problem file and see the struct s: s.<model> is a solution and
 % s.<signal> an earlier signal.
 %
+% values.solutions   struct, one solution (format 2) per model
 % values.objectives  nx1 objective values
 % values.lhs, rhs    mx1 constraint sides
 s = struct();
@@ -22,8 +23,12 @@ for name = string(fieldnames(problem.models))'
             own(variable) = designDic(variable);
         end
     end
-    s.(name) = restorePointNames(run_mks_solver(path, own), text);
+    raw = run_mks_solver(path, own);
+    % the saved solution keeps the solver's point names, like `clab solve`, so view files fit both
+    solutions.(name) = raw;
+    s.(name) = restorePointNames(raw, text);
 end
+values.solutions = solutions;
 
 for k = 1:numel(problem.signals)
     s.(problem.signals(k).name) = evaluate(problem.signals(k).expr, s);

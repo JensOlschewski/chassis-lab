@@ -3,7 +3,7 @@ import { setupBrowse } from "./browse";
 import { colorFor } from "./colors";
 import { AXIS, Curve, SignalInfo, Signals, Summary, drawChart, labelOf, setupTools } from "./chart";
 import { setupReport } from "./report";
-import type { Viewer, ViewFrame } from "./viewer";
+import type { Colors, Viewer, ViewFrame, Volumes } from "./viewer";
 import { describe, errorLine, run } from "./worker";
 
 interface Choice {
@@ -20,14 +20,27 @@ interface SolutionResult {
   signals: Signals;
   /** Null for solutions without body data. */
   frames: ViewFrame[] | null;
+  /** Packaging volumes of the optimize result given as `volumes`; absent otherwise. */
+  volumes?: Volumes | null;
+  /** Colors of the view file; null without one. */
+  colors?: Colors | null;
+  /** Why the given volumes file was not used. */
+  volumesError?: string;
 }
 
 const isSolution = (result: object): result is SolutionResult => "kind" in result && result.kind === "solution";
 
-async function inspect<T>(file: string, signals: string[], view?: string): Promise<T> {
-  const outcome = await run("run_inspect", { file, signals, view });
+async function inspect<T>(file: string, signals: string[], view?: string, volumes?: string): Promise<T> {
+  const outcome = await run("run_inspect", { file, signals, view, volumes });
   if (outcome.exit_code !== 0) {
-    throw new Error(errorLine(outcome.stderr) ?? describe(outcome).message);
+    const message = errorLine(outcome.stderr) ?? describe(outcome).message;
+    // A wrong volumes file must not hide the solution itself.
+    if (volumes) {
+      const result = await inspect<T>(file, signals, view);
+      Object.assign(result as object, { volumesError: message });
+      return result;
+    }
+    throw new Error(message);
   }
   return JSON.parse(outcome.stdout) as T;
 }
@@ -53,6 +66,22 @@ export function setupInspect() {
   const viewBar = document.querySelector<HTMLElement>("#inspect-viewbar")!;
   const viewOn = document.querySelector<HTMLButtonElement>("#inspect-view-on")!;
   const viewShown = () => viewOn.getAttribute("aria-pressed") === "true";
+  /** A checkbox reveals its path field; unchecking clears the path so it no longer applies. */
+  const optional = (box: string, field: string, input: HTMLInputElement, changed: () => void) => {
+    const check = document.querySelector<HTMLInputElement>(box)!;
+    const row = document.querySelector<HTMLElement>(field)!;
+    check.addEventListener("change", () => {
+      row.hidden = !check.checked;
+      if (!check.checked && input.value) {
+        input.value = "";
+        changed();
+      }
+    });
+    return (on: boolean) => {
+      check.checked = on;
+      row.hidden = !on;
+    };
+  };
   const layout = form.elements.namedItem("view") as HTMLInputElement;
   const curvesRoot = document.querySelector<HTMLElement>("#curves")!;
   const addButton = document.querySelector<HTMLButtonElement>("#add-curve")!;
@@ -65,6 +94,9 @@ export function setupInspect() {
   let solution: Signals | null = null;
   let viewer: Viewer | null = null;
   let scene: ViewFrame[] | null = null;
+  let sceneVolumes: Volumes = {};
+  let sceneColors: Colors = {};
+  const volumesInput = form.elements.namedItem("volumes") as HTMLInputElement;
 
   const show = (message: string, ok = true) => {
     status.textContent = message;
@@ -199,35 +231,43 @@ export function setupInspect() {
     drawScene(null);
     viewBar.hidden = true;
     layout.value = "";
+    showLayout(false);
+    showVolumes(false);
     viewOn.setAttribute("aria-pressed", "true");
     solution = null;
     curvesRoot.replaceChildren();
   };
 
   /** Replaces the 3D view; `null`, or the Viewer button off, leaves none. */
-  async function drawScene(frames: ViewFrame[] | null): Promise<void> {
+  async function drawScene(frames: ViewFrame[] | null, volumes: Volumes = {}, colors: Colors = {}): Promise<void> {
     viewer?.destroy();
     viewer = null;
     scene = frames;
+    sceneVolumes = volumes;
+    sceneColors = colors;
     viewRoot.hidden = !frames || !viewShown();
     if (viewRoot.hidden) return;
     const { createViewer } = await import("./viewer");
-    viewer = createViewer(viewRoot, frames!);
+    viewer = createViewer(viewRoot, frames!, undefined, volumes, colors);
   }
 
   viewOn.addEventListener("click", () => {
     viewOn.setAttribute("aria-pressed", String(!viewShown()));
-    drawScene(scene);
+    void drawScene(scene, sceneVolumes, sceneColors);
   });
-  layout.addEventListener("change", async () => {
+  const reloadScene = async () => {
     try {
-      const result = await inspect<SolutionResult>(file.value, [], layout.value.trim() || undefined);
-      await drawScene(result.frames);
-      show("");
+      const result = await inspect<SolutionResult>(file.value, [], layout.value.trim() || undefined, volumesInput.value.trim() || undefined);
+      await drawScene(result.frames, result.volumes ?? {}, result.colors ?? {});
+      show(result.volumesError ?? "", !result.volumesError);
     } catch (error) {
       show(String(error), false);
     }
-  });
+  };
+  layout.addEventListener("change", reloadScene);
+  volumesInput.addEventListener("change", reloadScene);
+  const showLayout = optional("#inspect-layout-on", "#inspect-layout-field", layout, reloadScene);
+  const showVolumes = optional("#inspect-volumes-on", "#inspect-volumes-field", volumesInput, reloadScene);
 
   /** Lists the file's signals and starts with one default row; false if that failed. */
   async function loadSignals(): Promise<boolean> {
@@ -235,7 +275,7 @@ export function setupInspect() {
     showBody("signals");
     show("Loading signals…");
     try {
-      const result = await inspect<SolutionResult | { summary: Summary; signals: SignalInfo[] }>(file.value, []);
+      const result = await inspect<SolutionResult | { summary: Summary; signals: SignalInfo[] }>(file.value, [], undefined, volumesInput.value.trim() || undefined);
       let signals: SignalInfo[];
       if (isSolution(result)) {
         solution = result.signals;
@@ -243,7 +283,8 @@ export function setupInspect() {
         summaryText.textContent = result.summary;
         summaryText.hidden = false;
         viewBar.hidden = !result.frames;
-        await drawScene(result.frames);
+        if (volumesInput.value) showVolumes(true);
+        await drawScene(result.frames, result.volumes ?? {}, result.colors ?? {});
       } else {
         signals = result.signals;
         showInfo(result.summary);
@@ -256,7 +297,8 @@ export function setupInspect() {
       updateRemoveButtons();
       submit.disabled = false;
       addButton.disabled = false;
-      show(`${signals.length} signals`);
+      const volumesError = isSolution(result) ? result.volumesError : undefined;
+      show(volumesError ?? `${signals.length} signals`, !volumesError);
       return true;
     } catch (error) {
       show(String(error), false);
@@ -279,6 +321,7 @@ export function setupInspect() {
   }
 
   file.addEventListener("change", async () => {
+    volumesInput.value = "";
     await open();
   });
 
@@ -311,8 +354,9 @@ export function setupInspect() {
 
   return {
     /** Shows a report folder (or signals file) from elsewhere in the app; the pane must be visible. */
-    async show(path: string, test?: string): Promise<void> {
+    async show(path: string, test?: string, volumes = ""): Promise<void> {
       file.value = path;
+      volumesInput.value = volumes;
       await open(test);
     },
   };

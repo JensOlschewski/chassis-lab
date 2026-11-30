@@ -149,6 +149,9 @@ clab inspect reports/solution.json --view [VIEW_FILE]
   layout.
 - `--json` returns JSON. For solutions, it includes the summary, signals, and
   viewer frames; `--view FILE` selects the frame layout.
+- A view file may set colors for the app viewer, `#rgb` or `#rrggbb`:
+  `"bodies": {"B1_Link": {"points": [...], "color": "#e41a1c"}}` and
+  `"volumes": {"rl_volume": {"color": "#0af"}}` (volume names of the problem).
 
 ### 📊 clab analyze
 
@@ -235,7 +238,9 @@ a TOML problem file.
 - `--json [PATH]` write the result as JSON: `design`, `start_design`,
   `objectives`, `constraints`, `J`, `start_J` and `fmincon`. Without a path, it writes
   `<problem>-optimized.json` in the current directory. A directory path receives
-  that file name.
+  that file name. The result also holds the packaging `volumes` (boundary mesh).
+  Beside it, `<result>-<model>-solution.json` holds the solution (motion) of
+  each model for the final design, ready for `clab inspect`.
 - `--force` replace an existing JSON output (requires `--json`).
 - `--progress` print optimizer progress to stderr.
 - `--yes` (`-y`) proceed without prompting when `--design` is not given.

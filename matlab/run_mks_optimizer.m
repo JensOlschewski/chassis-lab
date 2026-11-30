@@ -72,7 +72,9 @@ function result = run_mks_optimizer(problem, design, start)
             return
         end
         try
-            r = scoreProblem(problem, evaluateProblem(problem, dictionary(x)), reference);
+            values = evaluateProblem(problem, dictionary(x));
+            r = scoreProblem(problem, values, reference);
+            r.solutions = values.solutions;
         catch err
             failures.count = failures.count + 1;
             failures.message = err.message;

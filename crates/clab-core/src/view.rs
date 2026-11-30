@@ -72,6 +72,15 @@ pub struct ViewLayout {
     bodies: BTreeMap<String, BodyLayout>,
     #[serde(default)]
     joints: bool,
+    /// Colors of packaging volumes by name, for the app viewer.
+    #[serde(default)]
+    volumes: BTreeMap<String, ColorLayout>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ColorLayout {
+    color: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -80,6 +89,8 @@ struct BodyLayout {
     points: Vec<String>,
     #[serde(default)]
     shape: Shape,
+    /// `#rgb` or `#rrggbb`, for the app viewer.
+    color: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
@@ -98,12 +109,43 @@ impl ViewLayout {
     pub fn load(path: &Path) -> Result<Self> {
         let text = std::fs::read_to_string(path)
             .with_context(|| format!("cannot read view file {}", path.display()))?;
-        serde_json::from_str(&text).with_context(|| format!("invalid view file {}", path.display()))
+        let layout: Self = serde_json::from_str(&text)
+            .with_context(|| format!("invalid view file {}", path.display()))?;
+        let colors = (layout.bodies.iter())
+            .filter_map(|(name, body)| Some((name, body.color.as_ref()?)))
+            .chain(layout.volumes.iter().map(|(name, v)| (name, &v.color)));
+        for (name, color) in colors {
+            if !is_hex_color(color) {
+                bail!(
+                    "view file {}: color `{color}` of `{name}` must be like #e41a1c",
+                    path.display()
+                );
+            }
+        }
+        Ok(layout)
+    }
+
+    /// The colors the file sets: `{"bodies": {name: color}, "volumes": {name: color}}`.
+    pub fn colors(&self) -> Value {
+        let bodies: BTreeMap<_, _> = (self.bodies.iter())
+            .filter_map(|(name, body)| Some((name, body.color.as_ref()?)))
+            .collect();
+        let volumes: BTreeMap<_, _> = self
+            .volumes
+            .iter()
+            .map(|(name, v)| (name, &v.color))
+            .collect();
+        serde_json::json!({"bodies": bodies, "volumes": volumes})
     }
 
     pub fn shows_joints(&self) -> bool {
         self.joints
     }
+}
+
+fn is_hex_color(text: &str) -> bool {
+    text.strip_prefix('#')
+        .is_some_and(|hex| matches!(hex.len(), 3 | 6) && hex.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 fn body_segments(origin: Vec3, points: &[Vec3], shape: Shape) -> Vec<[Vec3; 2]> {
@@ -315,6 +357,19 @@ mod tests {
         let frames = frames_from_solution(&solution(), Some(&star)).unwrap();
         assert_eq!(frames[0].bodies[0].segments.len(), 2);
         assert_eq!(frames[0].joints.len(), 1);
+    }
+
+    #[test]
+    fn layout_colors_are_listed_and_checked() {
+        let layout = parse_layout(
+            r##"{"bodies": {"A": {"points": ["p"], "color": "#e41a1c"}, "B": {"points": ["q"]}},
+                "volumes": {"rl": {"color": "#0af"}}}"##,
+        );
+        assert_eq!(
+            layout.colors(),
+            json!({"bodies": {"A": "#e41a1c"}, "volumes": {"rl": "#0af"}})
+        );
+        assert!(is_hex_color("#0af") && !is_hex_color("red") && !is_hex_color("#12"));
     }
 
     #[test]

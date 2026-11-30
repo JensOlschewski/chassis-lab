@@ -27,8 +27,14 @@ const openModel = setupSolve((path) => {
   showPane("inspect");
   void inspect.show(path);
 });
-setupOptimize((path) => {
-  showPane("solve");
-  void openModel(path);
-});
+setupOptimize(
+  (path) => {
+    showPane("solve");
+    void openModel(path);
+  },
+  (path, volumes) => {
+    showPane("inspect");
+    void inspect.show(path, undefined, volumes);
+  },
+);
 setupConvert();

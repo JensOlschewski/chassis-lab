@@ -4,6 +4,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { colorFor } from "./colors";
+import { Help, helpMark, setupHelp } from "./help";
 import { element } from "./sections";
 
 type Vec3 = [number, number, number];
@@ -13,6 +14,15 @@ export interface ViewFrame {
   time: number;
   bodies: { label: string; origin: Vec3; segments: [Vec3, Vec3][] }[];
   joints: { label: string; i: Vec3; j: Vec3 }[];
+}
+
+/** A packaging volume's boundary surface; constant over time. Triangles index `vertices`, 0-based. */
+export type Volumes = Record<string, { vertices: Vec3[]; triangles: [number, number, number][] }>;
+
+/** Colors from the view file, by body and volume name; the rest use the default palette. */
+export interface Colors {
+  bodies?: Record<string, string>;
+  volumes?: Record<string, string>;
 }
 
 export interface Viewer {
@@ -35,6 +45,8 @@ const PICK_PX = 8;
 const HIGHLIGHT = "#ffd400";
 /** The camera sits this many scene radii from its target; the scene always fits in front of it. */
 const REACH = 4;
+/** Volumes are context, so they stay faint. */
+const VOLUME_OPACITY = 0.2;
 
 /**
  * Directions from the target to the camera; the solver's z axis is up. The XY view is
@@ -47,13 +59,15 @@ const VIEWS = [
   { key: "4", name: "Iso", direction: [-1, -1, 1] },
 ] as const;
 
-const HINT = "Space play · ←/→ step · +/- speed · ? all shortcuts";
-const HELP = [
+const HELP: Help = [
   ["Space", "play / pause"],
+  ["r", "back to the design position (first step)"],
+  ["s / Esc", "fullscreen on / off"],
   ["← →", "step"],
   ["↑ ↓  + -", "speed"],
   ["l", "loop mode"],
   ["v", "labels"],
+  ["m", "show / hide volumes"],
   ["h", "hide selected body"],
   ["i", "isolate selected body"],
   ["a", "show all bodies"],
@@ -73,9 +87,10 @@ function* positions({ bodies, joints }: ViewFrame): Generator<Vec3> {
   for (const joint of joints) yield* [joint.i, joint.j];
 }
 
-function boundingSphere(frames: ViewFrame[]): THREE.Sphere {
+function boundingSphere(frames: ViewFrame[], volumes: Volumes = {}): THREE.Sphere {
   const box = new THREE.Box3();
   for (const frame of frames) for (const [x, y, z] of positions(frame)) box.expandByPoint(new THREE.Vector3(x, y, z));
+  for (const { vertices } of Object.values(volumes)) for (const [x, y, z] of vertices) box.expandByPoint(new THREE.Vector3(x, y, z));
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   sphere.radius = Math.max(sphere.radius, 1e-6);
   return sphere;
@@ -107,7 +122,9 @@ function write({ geometry }: THREE.Object3D & { geometry: THREE.BufferGeometry }
 }
 
 /** Draws `frames` into `parent` with playback controls and mouse orbit, pan and zoom. */
-export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?: (body: number | null) => void): Viewer {
+export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?: (body: number | null) => void, volumes: Volumes = {}, colors: Colors = {}): Viewer {
+  const bodyColor = (body: number) => colors.bodies?.[frames[0].bodies[body].label] ?? colorFor(body + 1);
+  const volumeColor = (name: string, k: number) => colors.volumes?.[name] ?? colorFor(frames[0].bodies.length + 1 + k);
   const last = frames.length - 1;
   /** The fastest playback shows the whole run in a second, but never less than 100 fps. */
   const maxFps = Math.max(FPS.floor, frames.length);
@@ -119,7 +136,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   const timeWidth = Math.max(...[frames[0], frames[last]].map(({ time }) => time.toFixed(3).length));
   const fpsDigits = String(maxFps).length;
   let index = 0;
-  let playing = last > 0;
+  let playing = false;
   let fps = FPS.initial;
   let loop = 0;
   let direction = 1;
@@ -128,6 +145,8 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   let dirty = true;
 
   const root = element("div", "", "viewer");
+  /** `offsetParent` is null for a fixed (fullscreen) element, so ask for its boxes instead. */
+  const shown = () => root.getClientRects().length > 0;
   root.tabIndex = 0;
   const stage = element("div", "", "viewer-stage");
   const timeline = document.createElement("input");
@@ -144,20 +163,42 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   speedSlider.ariaLabel = "Frames per second";
   speedSlider.title = "Frames per second (+/- keys)";
   const playButton = button("", "Play/pause (Space)", () => togglePlay());
+  const resetButton = button("⏮", "Back to the design position, the first step (r)", () => reset());
   const viewButtons = VIEWS.map(({ name, key }, view) => button(name, `${name} view (${key})`, () => look(view)));
   const playbackBar = element("div", "", "viewer-bar");
-  playbackBar.append(playButton, timeline, status);
+  playbackBar.append(playButton, resetButton, timeline, status);
   const viewBar = element("div", "", "viewer-bar");
   const views = element("span", "", "viewer-views");
   views.append(...viewButtons);
   const bodyText = element("span", "", "viewer-body");
   viewBar.append(fpsText, speedSlider, modeText, views, bodyText);
-  const help = element("div", "", "viewer-help");
-  help.hidden = true;
-  const keyWidth = Math.max(...HELP.map(([key]) => key.length));
-  help.textContent = HELP.map(([key, what]) => `${key.padEnd(keyWidth)}  ${what}`).join("\n");
-  stage.append(help);
-  root.append(stage, playbackBar, viewBar, element("small", HINT, "viewer-hint"));
+  const volumeNames = Object.keys(volumes);
+  const volumeBar = element("div", "", "viewer-bar");
+  const volumeChecks = volumeNames.map((name, k) => {
+    const label = element("label", "", "check");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = true;
+    label.append(box, ` ${name}`);
+    label.style.color = volumeColor(name, k);
+    return box;
+  });
+  volumeBar.append(element("span", "Volumes"), ...volumeChecks.map((box) => box.parentElement!));
+  volumeBar.hidden = volumeNames.length === 0;
+  const showHelp = setupHelp(document.querySelector<HTMLDialogElement>("#viewer-help")!);
+  const openHelp = () => showHelp("Viewer", "Shortcuts work while the pointer is over the viewer.", HELP);
+  const fullButton = button("⛶", "Fullscreen (s; Esc leaves)", () => toggleFullscreen());
+  fullButton.classList.add("viewer-full-button");
+  stage.append(fullButton);
+  function toggleFullscreen() {
+    root.classList.toggle("viewer-full");
+    resize();
+    dirty = true;
+  }
+  const helpButton = helpMark("Viewer shortcuts", openHelp);
+  helpButton.classList.add("viewer-help-mark");
+  stage.append(helpButton);
+  root.append(stage, playbackBar, viewBar, volumeBar);
   parent.replaceChildren(root);
 
   // No multisampling: it is what makes software-rendered WebGL (WSL) slow, and thin lines gain little.
@@ -174,7 +215,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
 
   const scene = new THREE.Scene();
   const bodyLines = segmentLines(
-    frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(colorFor(body + 1)))),
+    frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(bodyColor(body)))),
   );
   // Body `b` owns segments `first[b]` up to `first[b + 1]` of `bodyLines`.
   const first = frames[0].bodies.reduce((starts, { segments }) => [...starts, starts[starts.length - 1] + segments.length], [0]);
@@ -183,7 +224,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   function paintBodies() {
     const colors = bodyLines.geometry.getAttribute("color") as THREE.BufferAttribute;
     frames[0].bodies.forEach((_, body) => {
-      const color = new THREE.Color(colorFor(body + 1));
+      const color = new THREE.Color(bodyColor(body));
       for (let vertex = 2 * first[body]; vertex < 2 * first[body + 1]; vertex++) colors.setXYZ(vertex, color.r, color.g, color.b);
     });
     colors.needsUpdate = true;
@@ -228,6 +269,36 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
   origins.frustumCulled = false;
   scene.add(bodyLines, jointLines, origins, highlight, highlightEnds);
 
+  // Translucent surface plus its sharp edges; the full triangle wireframe of a mesh is only noise.
+  const volumeMeshes = volumeNames.map((name, k) => {
+    const { vertices, triangles } = volumes[name];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices.flat(), 3));
+    geometry.setIndex(triangles.flat());
+    const color = volumeColor(name, k);
+    const surface = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color, transparent: true }));
+    surface.frustumCulled = edges.frustumCulled = false;
+    scene.add(surface, edges);
+    return { surface, edges };
+  });
+  function paintVolumes() {
+    const opacity = VOLUME_OPACITY;
+    volumeMeshes.forEach(({ surface, edges }, k) => {
+      (surface.material as THREE.Material).opacity = opacity;
+      (edges.material as THREE.Material).opacity = Math.min(1, 2 * opacity + 0.2);
+      surface.visible = edges.visible = volumeChecks[k].checked;
+    });
+    dirty = true;
+  }
+  function toggleVolumes() {
+    const on = !volumeChecks.some((box) => box.checked);
+    volumeChecks.forEach((box) => (box.checked = on));
+    paintVolumes();
+  }
+  volumeChecks.forEach((box) => box.addEventListener("change", () => (paintVolumes(), flush())));
+  paintVolumes();
+
   // The axes live in their own scene, drawn in a corner with the main camera's orientation.
   const TRIAD_SIZE = 90;
   const triadScene = new THREE.Scene().add(new THREE.AxesHelper(1));
@@ -255,7 +326,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     })),
   ].map((label) => ({ ...label, node: labelLayer.appendChild(element("span", label.text)) }));
 
-  const all = boundingSphere(frames);
+  const all = boundingSphere(frames, volumes);
   const target = (at: THREE.Vector3, direction: THREE.Vector3) => {
     controls.target.copy(at);
     camera.position.copy(at).addScaledVector(direction.normalize(), REACH * all.radius);
@@ -295,7 +366,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     timeline.style.setProperty("--p", String(last ? index / last : 0));
     status.textContent = `${pad(index + 1, digits)}/${frames.length}  t=${pad(frames[index].time.toFixed(3), timeWidth)}`;
     fpsText.textContent = `fps=${pad(fps, fpsDigits)}`;
-    modeText.textContent = `loop=${LOOPS[loop].padEnd(7, "\u2007")}  labels=${showLabels ? "on\u2007" : "off"}  hidden=${hidden.size}`;
+    modeText.textContent = `loop=${LOOPS[loop]}`;
     bodyText.textContent = `body=${selected < 0 ? "none" : frames[0].bodies[selected].label}`;
     const position = positionOf(fps);
     speedSlider.value = String(position);
@@ -349,7 +420,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
 
   /** Draws at once if anything changed; user input calls it so it never waits for the next frame. */
   function flush() {
-    if (!dirty || !root.offsetParent) return;
+    if (!dirty || !shown()) return;
     dirty = false;
     draw();
   }
@@ -373,6 +444,11 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     if (last === 0) return;
     if (!playing && LOOPS[loop] === "once" && index === last) [index, direction] = [0, 1];
     playing = !playing;
+    sync();
+  }
+
+  function reset() {
+    [playing, index, direction] = [false, 0, 1];
     sync();
   }
 
@@ -432,11 +508,14 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     "-": () => speed(-1),
     l: cycleLoop,
     v: toggleLabels,
+    m: toggleVolumes,
     h: hideSelected,
     i: isolate,
     a: showAll,
-    "?": () => (help.hidden = !help.hidden),
-    Escape: () => (help.hidden = true),
+    "?": openHelp,
+    r: reset,
+    s: toggleFullscreen,
+    Escape: () => root.classList.contains("viewer-full") && toggleFullscreen(),
     f: () => fit(false),
     F: () => fit(true),
     ...Object.fromEntries(VIEWS.map(({ key }, view) => [key, () => look(view)])),
@@ -451,7 +530,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     if (!root.isConnected) return document.removeEventListener("keydown", onKey);
     // Fields, sliders and buttons keep their own keys; a hidden viewer takes none.
     const own = event.target instanceof Element && event.target.closest("input, textarea, select, button, [contenteditable]");
-    if (own || root.offsetParent === null || !(hovered || root.contains(document.activeElement)) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (own || !shown() || !(hovered || root.contains(document.activeElement)) || event.ctrlKey || event.metaKey || event.altKey) return;
     const action = KEYS[event.key];
     if (!action) return;
     event.preventDefault();
@@ -519,7 +598,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     const elapsed = now - before;
     before = now;
     // Nothing is drawn or played while the pane is hidden.
-    if (!root.offsetParent) return;
+    if (!shown()) return;
     if (playing) {
       // Steps due since the last frame; a slow renderer skips steps to stay on the clock.
       const interval = 1000 / fps;
@@ -538,6 +617,7 @@ export function createViewer(parent: HTMLElement, frames: ViewFrame[], onSelect?
     destroy() {
       cancelAnimationFrame(frameId);
       observer.disconnect();
+      volumeMeshes.forEach(({ surface, edges }) => (surface.geometry.dispose(), edges.geometry.dispose()));
       dark.removeEventListener("change", applyTheme);
       controls.dispose();
       renderer.dispose();

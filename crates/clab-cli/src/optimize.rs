@@ -62,6 +62,9 @@ pub(crate) fn optimize(args: OptimizeArgs) -> Result<()> {
             inputs.push((design.as_path(), "design"));
         }
         matlab::check_output(output, &inputs, args.force)?;
+        for alias in problem.models.keys() {
+            matlab::check_output(&solution_path(output, alias), &inputs, args.force)?;
+        }
     }
 
     let start_file;
@@ -99,8 +102,15 @@ pub(crate) fn optimize(args: OptimizeArgs) -> Result<()> {
         args.progress,
     )?;
 
-    let result: Value = serde_json::from_slice(&std::fs::read(result_file.path())?)
+    let mut result: Value = serde_json::from_slice(&std::fs::read(result_file.path())?)
         .context("solver wrote invalid JSON")?;
+    // The motion of each model for the final design: written beside the result, not inside it.
+    let solutions = result
+        .as_object_mut()
+        .and_then(|result| result.remove("solutions"))
+        .context(
+            "solver wrote no solutions: mks_solver is older than clab, rebuild or update it",
+        )?;
     print!("{}", report(&result, &problem, args.dry_run)?);
 
     if let Some(output) = &output {
@@ -113,8 +123,23 @@ pub(crate) fn optimize(args: OptimizeArgs) -> Result<()> {
             .persist(output)
             .with_context(|| format!("cannot write {}", output.display()))?;
         println!("{}", output.display());
+        for (alias, solution) in solutions.as_object().into_iter().flatten() {
+            let path = solution_path(output, alias);
+            let mut text = String::new();
+            matlab::format_json(solution, 0, &mut text);
+            text.push('\n');
+            std::fs::write(&path, text)
+                .with_context(|| format!("cannot write {}", path.display()))?;
+            println!("{}", path.display());
+        }
     }
     Ok(())
+}
+
+/// Where the solution of model `alias` for the final design goes: `<result>-<alias>-solution.json`.
+fn solution_path(result: &Path, alias: &str) -> PathBuf {
+    let stem = result.file_stem().unwrap_or_default().to_string_lossy();
+    result.with_file_name(format!("{stem}-{alias}-solution.json"))
 }
 
 fn scratch_json() -> Result<tempfile::NamedTempFile> {

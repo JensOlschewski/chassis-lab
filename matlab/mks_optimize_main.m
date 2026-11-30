@@ -38,11 +38,18 @@ start = startDesign(problem, design);
 if dryRun
     reference = evaluateProblem(problem, design);
     result = scoreProblem(problem, reference, reference);
+    result.solutions = reference.solutions;
     result.design = start;
     result.start_design = start;
     result.start_J = result.J;
 else
     result = run_mks_optimizer(problem, design, start);
+end
+
+% boundary mesh of each volume for the app viewer (triangles 0-based)
+for name = string(fieldnames(problem.volumeData))'
+    vol = problem.volumeData.(name);
+    result.volumes.(name) = struct('vertices', vol.V, 'triangles', vol.F - 1);
 end
 
 fid = fopen(outJson, 'w');

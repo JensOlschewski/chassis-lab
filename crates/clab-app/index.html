@@ -109,12 +109,28 @@
           <pre id="inspect-summary" class="info" hidden></pre>
           <div id="inspect-viewbar" hidden>
             <button type="button" id="inspect-view-on" aria-pressed="true">Viewer</button>
-            <span class="path-row">
-              <input name="view" placeholder="optional view layout .json" />
-              <button type="button" data-browse="file" data-target="view" data-extensions="json">File…</button>
-            </span>
+            <label class="check"><input type="checkbox" id="inspect-layout-on" /> View layout file</label>
+            <label id="inspect-layout-field" hidden>
+              <span class="path-row">
+                <input name="view" placeholder="view layout .json" />
+                <button type="button" data-browse="file" data-target="view" data-extensions="json">File…</button>
+              </span>
+            </label>
+            <label class="check"><input type="checkbox" id="inspect-volumes-on" /> Optimized result file <span class="optional">draws its volumes</span></label>
+            <label id="inspect-volumes-field" hidden>
+              <span class="path-row">
+                <input name="volumes" placeholder="optimize result .json" />
+                <button type="button" data-browse="file" data-target="volumes" data-extensions="json">File…</button>
+              </span>
+            </label>
           </div>
           <div id="inspect-view" hidden></div>
+          <dialog id="viewer-help" class="help-dialog">
+            <h2></h2>
+            <p></p>
+            <dl></dl>
+            <menu><button type="button">Close</button></menu>
+          </dialog>
 
           <div id="curves" class="curves"></div>
           <button type="button" id="add-curve" disabled>+ Add curve</button>
@@ -261,6 +277,7 @@
           <div class="path-row actions">
             <button type="submit" class="primary">Optimize</button>
             <button type="button" id="optimize-save" hidden>Save problem…</button>
+            <button type="button" id="optimize-view" hidden>View result</button>
             <button type="button" id="optimize-stop" hidden>Stop</button>
           </div>
         </form>

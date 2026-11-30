@@ -15,6 +15,9 @@ scale = 4
 
 const RESULT: &str = r#"{"design":{"A":5},"start_design":{"A":1},"objectives":{"name":"o","weight":1,"scale":4,"start":3,"value":2,"loss":0.5},"constraints":[],"J":0.5,"start_J":0.75,"fmincon":{"exitflag":1,"iterations":4,"evaluations":12,"failed_evaluations":0,"last_error":""}}"#;
 
+/// What the solver adds to the result: the solution of each model.
+const SOLUTIONS: &str = r#","solutions":{"m":{"format":2,"time":[0]}}"#;
+
 struct Setup {
     dir: tempfile::TempDir,
     solver: PathBuf,
@@ -54,7 +57,8 @@ fn stderr(output: &Output) -> String {
 }
 
 fn writes_result() -> String {
-    format!("echo '{RESULT}' > \"$3\"")
+    let with_solutions = format!("{}{SOLUTIONS}}}", &RESULT[..RESULT.len() - 1]);
+    format!("echo '{with_solutions}' > \"$3\"")
 }
 
 #[test]
@@ -97,6 +101,11 @@ fn writes_the_result_and_refuses_to_replace_it() {
         serde_json::from_str::<serde_json::Value>(&written).unwrap(),
         serde_json::from_str::<serde_json::Value>(RESULT).unwrap()
     );
+    let solution: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(setup.path("problem-optimized-m-solution.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(solution["format"], 2);
     let output = setup.run(&["problem.toml", "--design", "start.json", "--json"]);
     assert!(stderr(&output).contains("--force"));
     let output = setup.run(&[
