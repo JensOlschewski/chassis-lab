@@ -1,6 +1,6 @@
 # Example configuration.
-#
-# Each config role is stored in its own file.
+# configuration can be modular or single file design
+
 
 [physics]
 gravity = 9.80665 # m/s²
@@ -20,7 +20,5 @@ file = "mappings/mappings-measurement-svc.toml"
 [mappings.measurement.knc]
 file = "mappings/mappings-measurement-knc.toml"
 
-
 [compare]
-# Tolerances used for acceptance checks by `clab compare --tolerances`.
 file = "tolerances.toml"
