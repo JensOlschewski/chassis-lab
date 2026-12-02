@@ -23,10 +23,13 @@ setupAnalyze((directory, test) => {
   showPane("inspect");
   void inspect.show(directory, test);
 });
-const openModel = setupSolve((path) => {
-  showPane("inspect");
-  void inspect.show(path);
-});
+const openModel = setupSolve(
+  (path) => {
+    showPane("inspect");
+    void inspect.show(path);
+  },
+  (path) => void inspect.reload(path),
+);
 setupOptimize(
   (path) => {
     showPane("solve");
