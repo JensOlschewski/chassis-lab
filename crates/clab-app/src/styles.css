@@ -318,4 +318,5 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 #define-label[hidden], #plot-signals[hidden] { display: none; }
 #plot-signals .grid td:last-child { width: 1%; white-space: nowrap; text-align: center; }
 #plot-signals .grid td:last-child button { padding: 2px 8px; }
-#plot-signals [data-add] { margin: 6px 0 4px; }
+#plot-signals [data-add] { margin: 0; }
+.signal-actions { display: flex; gap: 16px; margin: 6px 0 4px; }

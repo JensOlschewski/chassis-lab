@@ -23,6 +23,8 @@ export function fuzzy(query: string, text: string): { score: number; at: number[
     from = index + 1;
   }
   if (t.includes(q)) score += 5;
+  // The exact name leads.
+  if (t === q) score += 100;
   return { score: score - text.length / 100, at };
 }
 
@@ -94,7 +96,8 @@ export function attachCompletion(input: HTMLInputElement, candidates: () => stri
     matches = candidates()
       .flatMap((candidate) => {
         const found = fuzzy(text, candidate);
-        return found && candidate !== text ? [{ text: candidate, ...found }] : [];
+        // A word that is already complete needs no suggestion, but a single-value field lists its own name too.
+        return found && (single() || candidate !== text) ? [{ text: candidate, ...found }] : [];
       })
       .sort((a, b) => b.score - a.score)
       .slice(0, SHOWN);

@@ -227,9 +227,12 @@ export function setupInspect() {
   // Named formulas, as in Optimize's Signals table; an axis field can use a name.
   const showSignalsHelp = setupHelp(document.querySelector<HTMLDialogElement>("#inspect-help")!);
   const signalsHelp: [string, string][] = [
-    ["Names", "Letters, digits and _, starting with a letter. Then use the name in an X or Y field or in another expression."],
-    ["Expression", "Same as Optimize: signals of this file, + - * / ^ .* ./ .^, pi, .x .y .z, and abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
-    ["Order", "Signals can use each other in any order."],
+    ["Order", "Signals can use each other in any order"],
+    ["Names", "Letters, digits and _, starting with a letter. Reserved don't use! x, y, z, xyz, end, s, pi or a function name. Use a name in an X or Y field or in another signal."],
+    ["Functions", "The following Matlab functions can be used: abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1. They run in Python (numpy) here, so edge cases can differ from MATLAB. Not available: inside, indexing like val(2:end)."],
+    ["Operators", "+ - * / ^ .* ./ .^ and pi. Use .x .y .z to pick a component of a vector."],
+    ["Paths", "Signals of this file by their listed name, e.g. characteristics.wheel_velocities.l_wc.z. No model alias."],
+    ["problem.toml", "Take signals from problem.toml loads the [signals] of an Optimize problem. The model aliases in front of the paths (pwt.) are removed, so use it with the solution of one model."],
   ];
   const defineBox = document.querySelector<HTMLInputElement>("#define-signals")!;
   const defineLabel = document.querySelector<HTMLElement>("#define-label")!;
@@ -244,9 +247,14 @@ export function setupInspect() {
   signalsAdd.dataset.add = "signal";
   const scroll = element("div", "", "grid-scroll");
   scroll.append(signalsTable);
-  signalsRoot.append(scroll, signalsAdd);
+  const takeButton = element("button", "Take signals from problem.toml…");
+  Object.assign(takeButton, { type: "button", title: "Add the [signals] of an Optimize problem file" });
+  takeButton.dataset.add = "problem";
+  const signalsActions = element("div", "", "signal-actions");
+  signalsActions.append(signalsAdd, takeButton);
+  signalsRoot.append(scroll, signalsActions);
   // The same header as Optimize's sections.
-  signalsRoot.querySelector("summary")!.append(helpMark("Signals", () => showSignalsHelp("Signals", "A named value computed from this file's signals.", signalsHelp)));
+  signalsRoot.querySelector("summary")!.append(helpMark("Signals", () => showSignalsHelp("Signals", "A named value computed from this file's signals. Use it by name in the X and Y fields.", signalsHelp)));
   new MutationObserver(() => {
     signalsAdd.textContent = `+ Add ${signalsBody.rows.length ? "another " : ""}signal`;
   }).observe(signalsBody, { childList: true });
@@ -281,6 +289,28 @@ export function setupInspect() {
     row.insertCell().append(remove);
   }
   signalsAdd.addEventListener("click", () => addSignalRow());
+
+  takeButton.addEventListener("click", async () => {
+    const path = await pick(false, ["toml"]);
+    if (!path) return;
+    try {
+      const problem = await invoke<{ models: Record<string, string>; signals: Record<string, string> }>("load_problem", { path });
+      const entries = Object.entries(problem.signals ?? {});
+      if (entries.length === 0) return show("The problem file has no [signals]", false);
+      // This file is one model's solution: drop the alias a problem puts in front of its paths.
+      const aliases = Object.keys(problem.models).map((alias) => alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      const bare = (text: string) => (aliases.length ? text.replace(new RegExp(`(?<![\\w.])(?:${aliases.join("|")})\\.`, "g"), "") : text);
+      // An empty first row makes room for the first signal.
+      if (signalsBody.rows.length === 1 && definitions().length === 0) signalsBody.replaceChildren();
+      for (const [name, expr] of entries) addSignalRow(name, bare(expr));
+      defineBox.checked = true;
+      signalsRoot.hidden = false;
+      signalsRoot.open = true;
+      show(`${entries.length} signals taken from ${path}`);
+    } catch (error) {
+      show(String(error), false);
+    }
+  });
 
   setupBrowse(pathForm);
   setupBrowse(form);
