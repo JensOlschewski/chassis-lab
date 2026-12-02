@@ -388,10 +388,10 @@ export function setupInspect() {
         signals = solution.signals;
         summaryText.textContent = result.summary.trim();
         summaryText.hidden = false;
-        // The viewer leads; the plot waits folded until asked for.
+        // The viewer waits folded until asked for; the plot is open.
         viewerSection.hidden = !result.frames;
-        viewerSection.open = !!result.frames;
-        plotSection.open = !result.frames;
+        viewerSection.open = false;
+        plotSection.open = true;
         await drawScene(result.frames);
       } else {
         signals = result.signals;
