@@ -1,7 +1,7 @@
 """Formulas over solver-solution signals for `clab inspect --expr`.
 
 A formula is parsed with `ast` and walked here; nothing is `eval`ed, so
-only numbers, signal names, arithmetic and the whitelisted numpy functions can run.
+only numbers, signal names, arithmetic and whitelisted numpy functions run.
 """
 
 import ast
