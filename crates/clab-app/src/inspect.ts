@@ -4,6 +4,7 @@ import { colorFor } from "./colors";
 import { AXIS, Curve, SignalInfo, Signals, Summary, drawChart, labelOf, setupTools } from "./chart";
 import { roleOf, setupReport } from "./report";
 import { pick } from "./browse";
+import { attachCompletion } from "./complete";
 import type { Viewer, ViewFrame } from "./viewer";
 import { describe, errorLine, run } from "./worker";
 
@@ -118,16 +119,31 @@ export function setupInspect() {
       row.querySelector<HTMLElement>(".swatch")!.style.background = colorFor(index);
     });
 
+  /** A labeled search field for one signal: type to filter, focus to list all. */
+  function signalField(name: string, label: string, value: string): HTMLLabelElement {
+    const wrap = document.createElement("label");
+    wrap.className = "axis";
+    const input = document.createElement("input");
+    input.name = name;
+    input.value = value;
+    input.placeholder = "search signal…";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    wrap.append(caption, input);
+    attachCompletion(input, () => choices.map((choice) => choice.value), true);
+    return wrap;
+  }
+
   function addRow(): void {
     const row = document.createElement("div");
     row.className = "curve";
 
     const swatch = document.createElement("span");
     swatch.className = "swatch";
-    const x = createSelect(choices, choices.some((c) => c.value === "time") ? "time" : AXIS);
-    const y = createSelect(choices, choices[1].value);
-    x.name = "x";
-    y.name = "y";
+    const x = signalField("x", "X axis", choices.some((c) => c.value === "time") ? "time" : AXIS);
+    const y = signalField("y", "Y axis", choices[1].value);
 
     const visible = document.createElement("input");
     visible.type = "checkbox";
@@ -152,7 +168,13 @@ export function setupInspect() {
     panel.name = "panel";
     panel.ariaLabel = "Panel";
 
-    row.append(swatch, x, y, panel, visibleLabel, remove);
+    const axesGroup = document.createElement("div");
+    axesGroup.className = "curve-axes";
+    axesGroup.append(x, y);
+    const options = document.createElement("div");
+    options.className = "curve-options";
+    options.append(panel, visibleLabel, remove);
+    row.append(swatch, axesGroup, options);
     curvesRoot.append(row);
     recolor();
     syncPanels();
@@ -176,11 +198,11 @@ export function setupInspect() {
 
   const curveRows = () =>
     rows().map((row) => {
-      const [x, y, panel] = row.querySelectorAll("select");
+      const [x, y] = row.querySelectorAll("input");
       return {
-        x: x.value,
-        y: y.value,
-        panel: Number(panel.value),
+        x: x.value.trim(),
+        y: y.value.trim(),
+        panel: Number(row.querySelector<HTMLSelectElement>("[name=panel]")!.value),
         plot: row.querySelector<HTMLInputElement>("[name=show]")!.checked,
       };
     });
@@ -394,6 +416,9 @@ export function setupInspect() {
   async function plotCurves(): Promise<void> {
     const curves = selectedCurves();
     if (curves.length === 0) return show("Tick at least one curve", false);
+    const known = new Set(choices.map((choice) => choice.value));
+    const unknown = curves.flatMap(({ x, y }) => [x, y]).find((name) => !known.has(name));
+    if (unknown !== undefined) return show(`Unknown signal "${unknown}"`, false);
     submit.disabled = true;
     show("Plotting…");
     try {
@@ -420,6 +445,11 @@ export function setupInspect() {
   });
 
   return {
+    /** Reloads `path` if it is the file on show, so a new solve replaces the old curves. */
+    async reload(path: string): Promise<void> {
+      const same = (a: string) => a.trim().replace(/^"|"$/g, "").trim();
+      if (same(file.value) === same(path)) await open();
+    },
     /** Shows a report folder (or signals file) from elsewhere in the app; the pane must be visible. */
     async show(path: string, test?: string): Promise<void> {
       file.value = path;

@@ -42,8 +42,10 @@ const close = () => {
  * Suggestions while typing in `input`, like an editor's: the word at the caret is matched fuzzily against
  * `candidates()`, the matching letters are bold. Arrows choose, Tab or Enter accepts, Esc closes.
  * A candidate ending in `(` is a function and keeps the bracket.
+ * With `whole`, the input holds one candidate: focusing it lists them all (a dropdown), the whole text is
+ * the query, and accepting replaces all of it.
  */
-export function attachCompletion(input: HTMLInputElement, candidates: () => string[]) {
+export function attachCompletion(input: HTMLInputElement, candidates: () => string[], whole = false) {
   let matches: { text: string; at: number[] }[] = [];
   let selected = 0;
 
@@ -69,10 +71,17 @@ export function attachCompletion(input: HTMLInputElement, candidates: () => stri
     popup.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
   };
 
+  const browse = () => {
+    selected = 0;
+    matches = candidates().map((text) => ({ text, at: [] }));
+    render();
+  };
+
   const update = () => {
-    const { text } = tokenAt(input);
+    const text = whole ? input.value.trim() : tokenAt(input).text;
     selected = 0;
     if (!text) {
+      if (whole) return browse();
       matches = [];
       return render();
     }
@@ -87,7 +96,7 @@ export function attachCompletion(input: HTMLInputElement, candidates: () => stri
   };
 
   const accept = (index: number) => {
-    const { start, caret } = tokenAt(input);
+    const { start, caret } = whole ? { start: 0, caret: input.value.length } : tokenAt(input);
     input.setRangeText(matches[index].text, start, caret, "end");
     input.dispatchEvent(new Event("input", { bubbles: true }));
     matches = [];
@@ -95,6 +104,13 @@ export function attachCompletion(input: HTMLInputElement, candidates: () => stri
   };
 
   input.addEventListener("input", update);
+  if (whole) {
+    input.addEventListener("focus", () => {
+      input.select();
+      browse();
+    });
+    input.addEventListener("click", () => !popup && browse());
+  }
   input.addEventListener("blur", () => {
     matches = [];
     close();

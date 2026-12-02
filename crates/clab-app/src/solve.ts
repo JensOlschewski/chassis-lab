@@ -72,7 +72,10 @@ const SECTIONS: { id: string; subtitle?: string; help?: Help }[] = [
   },
 ];
 
-export function setupSolve(openInInspect: (path: string) => void) {
+/** A solver progress row: step, time, percent. */
+const STEP_ROW = /^\d+\s+\S+\s+\d+(\.\d+)?$/;
+
+export function setupSolve(openInInspect: (path: string) => void, onSolved: (path: string) => void) {
   const form = document.querySelector<HTMLFormElement>("#solve-form")!;
   const designFields = document.querySelector<HTMLElement>("#solve-design")!;
   const designNote = document.querySelector<HTMLElement>("#solve-design-note")!;
@@ -254,6 +257,16 @@ export function setupSolve(openInInspect: (path: string) => void) {
 
   const showHelp = setupHelp(document.querySelector<HTMLDialogElement>("#solve-help")!);
 
+  /** Clears everything the previous run left on screen. */
+  const resetRun = () => {
+    stopped = false;
+    open.hidden = true;
+    open.onclick = null;
+    installRuntime.hidden = true;
+    log.textContent = "";
+    show("");
+  };
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const model = clean(field("model").value);
@@ -271,19 +284,21 @@ export function setupSolve(openInInspect: (path: string) => void) {
       force = true;
     }
     const request = { ...readCase(), output, force };
-    stopped = false;
+    resetRun();
     setBusy(true);
     stop.hidden = false;
-    open.hidden = true;
-    installRuntime.hidden = true;
-    log.textContent = "";
     show("Solving…");
     const onLine = new Channel<string>();
     onLine.onmessage = (line) => {
       // The status line shows the error.
       if (line.startsWith("error: ")) return;
-      log.textContent += line + "\n";
+      // The solver prints "step time percent" rows; one live row replaces them all, other lines stay.
+      if (STEP_ROW.test(line)) {
+        const kept = log.textContent!.replace(/[^\n]*\n$/, (last) => (STEP_ROW.test(last.trimEnd()) ? "" : last));
+        log.textContent = kept + line + "\n";
+      } else log.textContent += line + "\n";
       log.scrollTop = log.scrollHeight;
+      log.scrollIntoView({ block: "nearest" });
     };
     try {
       const outcome = await invoke<Outcome>("run_solve", { request, onLine });
@@ -291,6 +306,7 @@ export function setupSolve(openInInspect: (path: string) => void) {
         show("Solved");
         open.onclick = () => openInInspect(output);
         open.hidden = false;
+        onSolved(output);
       } else {
         fail(stopped ? "Stopped" : (errorLine(outcome.stderr) ?? `clab exited with ${outcome.exit_code}`));
       }
