@@ -4,7 +4,7 @@ import { colorFor } from "./colors";
 import { AXIS, Curve, SignalInfo, Signals, Summary, drawChart, labelOf, setupTools } from "./chart";
 import { roleOf, setupReport } from "./report";
 import { pick } from "./browse";
-import { attachCompletion } from "./complete";
+import { FUNCTIONS, attachCompletion } from "./complete";
 import type { Viewer, ViewFrame } from "./viewer";
 import { describe, errorLine, run } from "./worker";
 
@@ -132,7 +132,8 @@ export function setupInspect() {
     const caption = document.createElement("span");
     caption.textContent = label;
     wrap.append(caption, input);
-    attachCompletion(input, () => choices.map((choice) => choice.value), true);
+    // Formulas only exist for solver solutions; `inside` needs an Optimize volume.
+    attachCompletion(input, () => [...choices.map((choice) => choice.value), ...(solution ? FUNCTIONS.filter((name) => name !== "inside(") : [])], true);
     return wrap;
   }
 

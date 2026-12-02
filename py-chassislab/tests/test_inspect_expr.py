@@ -8,6 +8,8 @@ SIGNALS = {
     "time": [0.0, 1.0, 2.0],
     "pwt.characteristics.wheel_velocities.l_wc.z": [1.0, None, 3.0],
     "m.bodies.A.cm.position.x": [2.0, 4.0, 8.0],
+    "v": [[3.0, 0.0, 1.0], [4.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
+    "w": [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
 }
 Z = "pwt.characteristics.wheel_velocities.l_wc.z"
 
@@ -57,3 +59,24 @@ def test_evaluate_batches_formulas_as_json():
         )
     )
     assert out == {"time * 2": [0.0, 2.0, 4.0], "time + 1": [1.0, 2.0, 3.0]}
+
+
+def test_vector_functions_and_components():
+    assert evaluate_one("vecnorm(v)", SIGNALS) == [5.0, 2.0, 1.0]
+    assert evaluate_one("dot(v, w)", SIGNALS) == [0.0, 0.0, 1.0]
+    assert evaluate_one("cross(v, w).x", SIGNALS) == [4.0, -2.0, 0.0]
+    assert evaluate_one("v.z * 2", SIGNALS) == [0.0, 4.0, 0.0]
+
+
+def test_matlab_operators_and_scalar_functions():
+    assert evaluate_one("time.^2 + time.*3 + 2^2", SIGNALS) == [4.0, 8.0, 14.0]
+    assert evaluate_one("round(-2.5) + round(2.5)", SIGNALS) == [0.0] * 3
+    assert evaluate_one("numel(time)", SIGNALS) == [3.0] * 3
+    assert evaluate_one("max(time) + min(time, 1)", SIGNALS) == [2.0, 3.0, 3.0]
+    assert evaluate_one("interp1(time, time * 2, 0.5)", SIGNALS) == [1.0] * 3
+
+
+def test_inside_and_a_vector_result_are_explained():
+    for formula in ("inside(vol, v)", "v"):
+        with pytest.raises(ValueError):
+            evaluate_one(formula, SIGNALS)

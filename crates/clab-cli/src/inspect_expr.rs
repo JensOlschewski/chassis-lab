@@ -20,7 +20,7 @@ pub(crate) fn evaluate(solution: &Value, formulas: &[String]) -> Result<Vec<Valu
     // Only signals a formula mentions go to Python: a full solution has thousands.
     let signals: BTreeMap<&str, &Value> = catalog
         .iter()
-        .filter(|(name, s)| s.rows == 1 && formulas.iter().any(|f| f.contains(name.as_str())))
+        .filter(|(name, s)| formulas.iter().any(|f| f.contains(name.as_str())))
         .map(|(name, s)| (name.as_str(), s.values))
         .collect();
     if signals.is_empty() {

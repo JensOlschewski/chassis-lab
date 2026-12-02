@@ -24,25 +24,35 @@ _BINARY = {
 }
 _UNARY = {ast.USub: operator.neg, ast.UAdd: operator.pos}
 
+
 # The functions Optimize formulas use, under their MATLAB names.
+def _reduce_or_pair(pair, reduce):
+    """MATLAB `max(a)` reduces, `max(a, b)` compares element-wise."""
+    return lambda a, b=None: reduce(a) if b is None else pair(a, b)
+
+
+# A 3-vector signal is 3 x n: the axis of the components is 0.
 _FUNCTIONS = {
     "abs": np.abs,
     "sqrt": np.sqrt,
-    "sin": np.sin,
-    "cos": np.cos,
-    "tan": np.tan,
     "atan": np.arctan,
     "atan2": np.arctan2,
     "rad2deg": np.rad2deg,
     "deg2rad": np.deg2rad,
-    "round": np.round,
-    "max": np.fmax,
-    "min": np.fmin,
+    "round": lambda v: np.sign(v) * np.floor(np.abs(v) + 0.5),
+    "numel": lambda v: float(np.size(v)),
+    "max": _reduce_or_pair(np.fmax, np.nanmax),
+    "min": _reduce_or_pair(np.fmin, np.nanmin),
     "mean": np.nanmean,
     "gradient": lambda y, x=None: (
         np.gradient(y) if x is None else np.gradient(y, x)
     ),
+    "cross": lambda a, b: np.cross(a, b, axis=0),
+    "dot": lambda a, b: np.sum(a * b, axis=0),
+    "vecnorm": lambda v: np.linalg.norm(v, axis=0),
+    "interp1": lambda x, v, q: np.interp(q, x, v, left=np.nan, right=np.nan),
 }
+_COMPONENTS = {"x": 0, "y": 1, "z": 2}
 _CONSTANTS = {"pi": np.pi}
 
 
@@ -61,6 +71,11 @@ def _walk(node: ast.AST, names: dict[str, np.ndarray]):
         if node.id in _CONSTANTS:
             return _CONSTANTS[node.id]
         raise ValueError(f"unknown name `{node.id}`")
+    if isinstance(node, ast.Attribute) and node.attr in _COMPONENTS:
+        value = np.asarray(_walk(node.value, names))
+        if value.ndim != 2 or value.shape[0] != 3:
+            raise ValueError(f"`.{node.attr}` needs a 3 x n vector")
+        return value[_COMPONENTS[node.attr]]
     if isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
         return _BINARY[type(node.op)](
             _walk(node.left, names), _walk(node.right, names)
@@ -72,6 +87,10 @@ def _walk(node: ast.AST, names: dict[str, np.ndarray]):
         and isinstance(node.func, ast.Name)
         and not node.keywords
     ):
+        if node.func.id == "inside":
+            raise ValueError(
+                "`inside` needs a [volumes] entry of an optimize problem"
+            )
         if node.func.id not in _FUNCTIONS:
             raise ValueError(f"unknown function `{node.func.id}`")
         return _FUNCTIONS[node.func.id](
@@ -88,13 +107,24 @@ def evaluate_one(formula: str, signals: dict[str, list]) -> list:
     names: dict[str, np.ndarray] = {}
 
     def mangle(match: re.Match) -> str:
-        if match[0] not in signals:
-            raise ValueError(f"unknown signal `{match[0]}`")
+        name = match[0]
+        base, _, part = name.rpartition(".")
+        if name in signals:
+            values = np.asarray(signals[name], dtype=np.float64)
+        elif part in _COMPONENTS and base in signals:
+            values = np.asarray(signals[base], dtype=np.float64)[
+                _COMPONENTS[part]
+            ]
+        else:
+            raise ValueError(f"unknown signal `{name}`")
         key = f"_s{len(names)}"
-        names[key] = np.asarray(signals[match[0]], dtype=np.float64)
+        names[key] = values
         return key
 
+    # MATLAB operators: `^` and the element-wise `.*` `./` `.^`.
     text = _DOTTED.sub(mangle, formula)
+    for matlab, python in ((".^", "**"), (".*", "*"), ("./", "/"), ("^", "**")):
+        text = text.replace(matlab, python)
     # A bare signal name such as `time`.
     for name in signals:
         if "." not in name and re.search(
@@ -105,11 +135,14 @@ def evaluate_one(formula: str, signals: dict[str, list]) -> list:
         tree = ast.parse(text.strip(), mode="eval")
     except SyntaxError as error:
         raise ValueError(f"cannot parse `{formula}`") from error
-    size = len(next(iter(signals.values()))) if signals else 0
+    size = np.shape(signals["time"])[-1] if "time" in signals else 0
+    if not size:
+        size = np.shape(next(iter(signals.values())))[-1]
     with np.errstate(all="ignore"):
-        result = np.broadcast_to(
-            np.asarray(_walk(tree, names), dtype=np.float64), (size,)
-        )
+        result = np.asarray(_walk(tree, names), dtype=np.float64)
+        if result.ndim == 2:
+            raise ValueError("a vector result needs `.x`, `.y` or `.z`")
+        result = np.broadcast_to(result, (size,))
     return [float(v) if np.isfinite(v) else None for v in result]
 
 

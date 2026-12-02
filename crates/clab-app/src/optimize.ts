@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { ask, save } from "@tauri-apps/plugin-dialog";
 import { pick, setupBrowse } from "./browse";
-import { attachCompletion } from "./complete";
+import { FUNCTIONS, attachCompletion } from "./complete";
 import { setupGrid } from "./grid";
 import { Help, helpMark, setupHelp } from "./help";
 import { Section } from "./parameters";
@@ -44,9 +44,6 @@ function paths(alias: string, names: ModelNames): string[] {
     }
     return list;
 }
-
-/** Functions an expression may call, as `docs/optimize-problem.md` lists them; a bracket marks a call. */
-const FUNCTIONS = "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1 inside".split(" ").map((name) => `${name}(`);
 
 type Kind = "models" | "volumes" | "optimizer" | "design" | "signals" | "objectives" | "constraints";
 
