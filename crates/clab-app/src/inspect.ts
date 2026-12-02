@@ -6,6 +6,9 @@ import { roleOf, setupReport } from "./report";
 import { pick } from "./browse";
 import { FUNCTIONS, attachCompletion } from "./complete";
 import type { Viewer, ViewFrame } from "./viewer";
+import { setupGrid } from "./grid";
+import { helpMark, setupHelp } from "./help";
+import { element } from "./sections";
 import { describe, errorLine, run } from "./worker";
 
 interface Choice {
@@ -29,8 +32,14 @@ const isSolution = (result: object): result is SolutionResult => "kind" in resul
 /** Line styles of the Candidates; the Baseline is solid. */
 const DASHES = ["dash", "dot", "dashdot"];
 
-async function inspect<T>(file: string, signals: string[], view?: string, exprs: string[] = []): Promise<T> {
-  const outcome = await run("run_inspect", { file, signals, view, exprs });
+async function inspect<T>(
+  file: string,
+  signals: string[],
+  view?: string,
+  exprs: string[] = [],
+  defines: string[] = [],
+): Promise<T> {
+  const outcome = await run("run_inspect", { file, signals, view, exprs, defines });
   if (outcome.exit_code !== 0) {
     throw new Error(errorLine(outcome.stderr) ?? describe(outcome).message);
   }
@@ -62,6 +71,7 @@ export function setupInspect() {
   const layout = form.elements.namedItem("view") as HTMLInputElement;
   const curvesRoot = document.querySelector<HTMLElement>("#curves")!;
   const addButton = document.querySelector<HTMLButtonElement>("#add-curve")!;
+  const signalsRoot = document.querySelector<HTMLElement>("#plot-signals")!;
   const compareRoot = document.querySelector<HTMLElement>("#compare-files")!;
   const compareBox = document.querySelector<HTMLElement>("#inspect-compare")!;
   const compareButton = document.querySelector<HTMLButtonElement>("#add-compare")!;
@@ -133,7 +143,7 @@ export function setupInspect() {
     caption.textContent = label;
     wrap.append(caption, input);
     // Formulas only exist for solver solutions; `inside` needs an Optimize volume.
-    attachCompletion(input, () => [...choices.map((choice) => choice.value), ...(solution ? FUNCTIONS.filter((name) => name !== "inside(") : [])], true);
+    attachCompletion(input, () => [...choices.map((choice) => choice.value), ...(solution ? [...definedNames(), ...FUNCTIONS.filter((name) => name !== "inside(")] : [])], true);
     return wrap;
   }
 
@@ -214,6 +224,55 @@ export function setupInspect() {
       plot ? [{ x, y, panel, color: colorFor(index) }] : [],
     );
 
+  // Named formulas, as in Optimize's Signals table; an axis field can use a name.
+  const showSignalsHelp = setupHelp(document.querySelector<HTMLDialogElement>("#inspect-help")!);
+  const signalsHelp: [string, string][] = [
+    ["Names", "Letters, digits and _, starting with a letter. Then use the name in an X or Y field or in another expression."],
+    ["Expression", "Same as Optimize: signals of this file, + - * / ^ .* ./ .^, pi, .x .y .z, and abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
+    ["Order", "Signals can use each other in any order."],
+  ];
+  const signalsTitle = element("h3", "Signals", "plot-heading");
+  signalsTitle.append(helpMark("Signals", () => showSignalsHelp("Signals", "A named value computed from this file's signals.", signalsHelp)));
+  const signalsTable = element("table", "", "grid");
+  const signalsHead = signalsTable.createTHead().insertRow();
+  ["Name", "Expression", ""].forEach((text) => signalsHead.append(element("th", text)));
+  const signalsBody = signalsTable.createTBody();
+  setupGrid(signalsBody, () => {});
+  const signalsAdd = element("button", "");
+  Object.assign(signalsAdd, { type: "button" });
+  signalsAdd.dataset.add = "signal";
+  const scroll = element("div", "", "grid-scroll");
+  scroll.append(signalsTable);
+  signalsRoot.append(signalsTitle, scroll, signalsAdd);
+  new MutationObserver(() => {
+    signalsAdd.textContent = `+ Add ${signalsBody.rows.length ? "another " : ""}signal`;
+  }).observe(signalsBody, { childList: true });
+  signalsAdd.textContent = "+ Add signal";
+
+  const definedNames = () => definitions().map(([name]) => name);
+  /** The Signals table's filled rows as `[name, expression]`. */
+  const definitions = (): [string, string][] =>
+    [...signalsBody.rows].flatMap((row) => {
+      const [name, expr] = [...row.querySelectorAll("input")].map((input) => input.value.trim());
+      return name || expr ? [[name, expr] as [string, string]] : [];
+    });
+
+  function addSignalRow(name = "", expr = ""): void {
+    const row = signalsBody.insertRow();
+    for (const [field, value, kind] of [["name", name, "text"], ["value", expr, "expression"]]) {
+      const input = document.createElement("input");
+      Object.assign(input, { type: "text", name: field, value, autocomplete: "off", title: field === "name" ? "Name" : "Expression" });
+      input.dataset.kind = kind;
+      if (field === "value") attachCompletion(input, () => [...choices.map((choice) => choice.value), ...definedNames(), ...FUNCTIONS.filter((f) => f !== "inside(")]);
+      row.insertCell().append(input);
+    }
+    const remove = element("button", "×");
+    Object.assign(remove, { type: "button", ariaLabel: "Remove signal", title: "Remove signal" });
+    remove.addEventListener("click", () => row.remove());
+    row.insertCell().append(remove);
+  }
+  signalsAdd.addEventListener("click", () => addSignalRow());
+
   setupBrowse(pathForm);
   setupBrowse(form);
   setupTools(chart, document.querySelector<HTMLElement>("#inspect-tools")!, () => axes, show);
@@ -237,6 +296,8 @@ export function setupInspect() {
     plotSection.open = true;
     layout.value = "";
     solution = null;
+    signalsBody.replaceChildren();
+    signalsRoot.hidden = true;
     curvesRoot.replaceChildren();
     compareRoot.replaceChildren();
     compareBox.hidden = true;
@@ -297,6 +358,8 @@ export function setupInspect() {
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((signal) => ({ value: signal.name, text: labelOf(signal) }));
       choices = [{ value: AXIS, text: AXIS }, ...sorted];
+      // Formulas only exist for solver solutions.
+      signalsRoot.hidden = !solution;
       addRow();
       updateRemoveButtons();
       compareBox.hidden = !solution;
@@ -391,9 +454,11 @@ export function setupInspect() {
     show(problems.join("; "), problems.length === 0);
   }
 
-  /** The formulas' values as signals named by their text. */
-  const withFormulas = async (path: string, formulas: string[]) =>
-    (await inspect<Signals>(path, [], undefined, formulas)).signals;
+  /** The formulas' values as signals named by their text; the Signals table's names are usable in them. */
+  const withFormulas = async (path: string, formulas: string[]) => {
+    const defines = definitions().map(([name, expr]) => `${name}=${expr}`);
+    return (await inspect<Signals>(path, [], undefined, formulas, defines)).signals;
+  };
 
   /** Curves for the main file and each Candidate; a signal a Candidate lacks is skipped and named in `missing`. */
   async function comparedCurves(curves: Curve[], formulas: string[]): Promise<{ curves: Curve[]; missing: string[] }> {
@@ -430,6 +495,8 @@ export function setupInspect() {
       const known = new Set(choices.map((choice) => choice.value));
       const used = new Set(curves.flatMap(({ x, y }) => [x, y]));
       used.delete(AXIS);
+      const bad = definitions().find(([name, expr]) => !/^[A-Za-z][A-Za-z0-9_]*$/.test(name) || !expr);
+      if (bad) throw new Error(`Signal "${bad[0]}": needs a name (letters, digits, _) and an expression`);
       const formulas = [...used].filter((name) => !known.has(name));
       const names = [...used].filter((name) => known.has(name));
       if (formulas.length && !solution) throw new Error(`Unknown signal "${formulas[0]}" (formulas work for solver solutions only)`);

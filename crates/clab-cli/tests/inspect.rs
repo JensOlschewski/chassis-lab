@@ -439,3 +439,34 @@ fn solution_formulas_are_evaluated_next_to_plain_signals() {
         assert!(!inspect(&path, flags).status.success(), "{flags:?}");
     }
 }
+
+#[test]
+fn defined_signals_can_be_used_by_formulas_in_any_order() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("solution.json");
+    fs::write(&path, r#"{"format":2,"time":[0,1,2],"bodies":{},"characteristics":{"wheel_velocities":{"l_wc":[[1,2,3],[0,0,0],[0,0,0]]}}}"#).unwrap();
+    let x = "characteristics.wheel_velocities.l_wc.x";
+    let data = inspect_json(
+        &path,
+        &[
+            "--define",
+            "total=scaled + 1",
+            "--define",
+            &format!("scaled={x} * 10"),
+            "--expr",
+            "total",
+        ],
+    );
+    assert_eq!(
+        data["signals"][0]["values"],
+        serde_json::json!([11.0, 21.0, 31.0])
+    );
+    for flags in [
+        &["--json", "--define", "no_equals", "--expr", "time"][..],
+        &[
+            "--json", "--define", "a=b", "--define", "b=a", "--expr", "a",
+        ],
+    ] {
+        assert!(!inspect(&path, flags).status.success(), "{flags:?}");
+    }
+}

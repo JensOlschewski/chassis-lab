@@ -14,19 +14,40 @@ const KERNEL: &str = concat!(
     "\0"
 );
 
+/// `NAME=EXPRESSION` pairs, as `--define` gives them.
+fn parse_defines(defines: &[String]) -> Result<BTreeMap<&str, &str>> {
+    defines
+        .iter()
+        .map(|define| {
+            let (name, expr) = define
+                .split_once('=')
+                .with_context(|| format!("--define needs NAME=EXPRESSION, got `{define}`"))?;
+            Ok((name.trim(), expr.trim()))
+        })
+        .collect()
+}
+
 /// The values of each formula over the solution's time axis, in `formulas` order.
-pub(crate) fn evaluate(solution: &Value, formulas: &[String]) -> Result<Vec<Value>> {
+pub(crate) fn evaluate(
+    solution: &Value,
+    formulas: &[String],
+    defines: &[String],
+) -> Result<Vec<Value>> {
+    let defs = parse_defines(defines)?;
     let catalog = clab_core::solution::catalog(solution)?;
     // Only signals a formula mentions go to Python: a full solution has thousands.
     let signals: BTreeMap<&str, &Value> = catalog
         .iter()
-        .filter(|(name, _)| formulas.iter().any(|f| f.contains(name.as_str())))
+        .filter(|(name, _)| {
+            let used = |text: &str| text.contains(name.as_str());
+            formulas.iter().any(|f| used(f)) || defs.values().any(|d| used(d))
+        })
         .map(|(name, s)| (name.as_str(), s.values))
         .collect();
     if signals.is_empty() {
         bail!("a formula needs at least one solution signal; use --list to see the names");
     }
-    let request = json!({"formulas": formulas, "signals": signals}).to_string();
+    let request = json!({"formulas": formulas, "signals": signals, "defs": defs}).to_string();
     let reply: String = Python::attach(|py| -> PyResult<String> {
         add_venv_site_packages(py)?;
         let source =

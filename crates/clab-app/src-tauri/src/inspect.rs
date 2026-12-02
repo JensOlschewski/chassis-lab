@@ -12,6 +12,9 @@ pub struct InspectRequest {
     /// Formulas over a solver solution's signals, evaluated by `clab inspect --expr`.
     #[serde(default)]
     exprs: Vec<String>,
+    /// Named formulas (`name=expression`) the formulas may use; each is passed to `--define`.
+    #[serde(default)]
+    defines: Vec<String>,
     /// Layout file for the solution viewer; ignored for HDF5.
     #[serde(default)]
     view: Option<PathBuf>,
@@ -32,6 +35,9 @@ impl InspectRequest {
         }
         for expr in &self.exprs {
             args.extend(["--expr".into(), expr.into()]);
+        }
+        for define in &self.defines {
+            args.extend(["--define".into(), define.into()]);
         }
         if let Some(view) = self
             .view
@@ -54,6 +60,7 @@ mod tests {
             file: PathBuf::from("\"/data/run.h5\" "),
             signals: signals.iter().map(|signal| signal.to_string()).collect(),
             exprs: Vec::new(),
+            defines: Vec::new(),
             view: None,
         }
     }

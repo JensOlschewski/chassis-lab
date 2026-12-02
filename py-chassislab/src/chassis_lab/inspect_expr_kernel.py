@@ -99,11 +99,13 @@ def _walk(node: ast.AST, names: dict[str, np.ndarray]):
     raise ValueError("unsupported syntax")
 
 
-def evaluate_one(formula: str, signals: dict[str, list]) -> list:
-    """The formula's values over the time axis.
-
-    `None` where a sample is missing or not finite.
-    """
+def _compute(
+    formula: str,
+    signals: dict[str, list],
+    defs: dict[str, str],
+    stack: tuple[str, ...] = (),
+) -> np.ndarray:
+    """The formula's array; `defs` are named formulas it may use by name."""
     names: dict[str, np.ndarray] = {}
 
     def mangle(match: re.Match) -> str:
@@ -115,6 +117,9 @@ def evaluate_one(formula: str, signals: dict[str, list]) -> list:
             values = np.asarray(signals[base], dtype=np.float64)[
                 _COMPONENTS[part]
             ]
+        elif part in _COMPONENTS and base in defs:
+            values = _compute(defs[base], signals, defs, stack + (base,))
+            values = values[_COMPONENTS[part]]
         else:
             raise ValueError(f"unknown signal `{name}`")
         key = f"_s{len(names)}"
@@ -125,33 +130,50 @@ def evaluate_one(formula: str, signals: dict[str, list]) -> list:
     text = _DOTTED.sub(mangle, formula)
     for matlab, python in ((".^", "**"), (".*", "*"), ("./", "/"), ("^", "**")):
         text = text.replace(matlab, python)
-    # A bare signal name such as `time`.
-    for name in signals:
-        if "." not in name and re.search(
+    # Bare names: a signal such as `time`, or a defined signal.
+    for name in [*signals, *defs]:
+        if "." in name or not re.search(
             rf"(?<![\w.]){re.escape(name)}(?![\w.(])", text
         ):
+            continue
+        if name in signals:
             names[name] = np.asarray(signals[name], dtype=np.float64)
+        elif name in stack:
+            raise ValueError(f"signal `{name}` uses itself")
+        else:
+            names[name] = _compute(defs[name], signals, defs, stack + (name,))
     try:
         tree = ast.parse(text.strip(), mode="eval")
     except SyntaxError as error:
         raise ValueError(f"cannot parse `{formula}`") from error
+    with np.errstate(all="ignore"):
+        return np.asarray(_walk(tree, names), dtype=np.float64)
+
+
+def evaluate_one(
+    formula: str, signals: dict[str, list], defs: dict[str, str] | None = None
+) -> list:
+    """The formula's values over the time axis.
+
+    `None` where a sample is missing or not finite.
+    """
+    result = _compute(formula, signals, defs or {})
+    if result.ndim == 2:
+        raise ValueError("a vector result needs `.x`, `.y` or `.z`")
     size = np.shape(signals["time"])[-1] if "time" in signals else 0
     if not size:
         size = np.shape(next(iter(signals.values())))[-1]
-    with np.errstate(all="ignore"):
-        result = np.asarray(_walk(tree, names), dtype=np.float64)
-        if result.ndim == 2:
-            raise ValueError("a vector result needs `.x`, `.y` or `.z`")
-        result = np.broadcast_to(result, (size,))
+    result = np.broadcast_to(result, (size,))
     return [float(v) if np.isfinite(v) else None for v in result]
 
 
 def evaluate(request: str) -> str:
-    """Evaluate `{"formulas": [...], "signals": {...}}`; JSON in and out.
+    """Evaluate `{"formulas": [...], "signals": {...}, "defs": {...}}`.
 
-    The reply maps each formula to its values.
+    JSON in and out; the reply maps each formula to its values.
     """
     data = json.loads(request)
+    defs = data.get("defs", {})
     return json.dumps(
-        {f: evaluate_one(f, data["signals"]) for f in data["formulas"]}
+        {f: evaluate_one(f, data["signals"], defs) for f in data["formulas"]}
     )

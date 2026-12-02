@@ -80,3 +80,18 @@ def test_inside_and_a_vector_result_are_explained():
     for formula in ("inside(vol, v)", "v"):
         with pytest.raises(ValueError):
             evaluate_one(formula, SIGNALS)
+
+
+def test_defined_signals_use_each_other_in_any_order():
+    defs = {"double": "time * 2", "both": "double + half", "half": "time / 2"}
+    assert evaluate_one("both", SIGNALS, defs) == [0.0, 2.5, 5.0]
+    assert evaluate_one("both + 1", SIGNALS, defs) == [1.0, 3.5, 6.0]
+
+
+def test_defined_vector_signal_takes_components():
+    assert evaluate_one("vv.y", SIGNALS, {"vv": "v * 2"}) == [8.0, 0.0, 0.0]
+
+
+def test_a_signal_that_uses_itself_is_rejected():
+    with pytest.raises(ValueError, match="uses itself"):
+        evaluate_one("a", SIGNALS, {"a": "b + 1", "b": "a + 1"})

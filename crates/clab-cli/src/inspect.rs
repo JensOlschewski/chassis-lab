@@ -41,6 +41,9 @@ pub(crate) struct InspectArgs {
     /// repeatable. Requires --json.
     #[arg(long)]
     expr: Vec<String>,
+    /// Name a formula the --expr formulas may use, as NAME=EXPRESSION; repeatable.
+    #[arg(long, value_name = "NAME=EXPRESSION")]
+    define: Vec<String>,
     /// Emit JSON for --list/--match or --signal (HDF5 or solver solution).
     #[arg(long)]
     json: bool,
@@ -94,6 +97,7 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
                 args.r#match.as_deref(),
                 &args.signal,
                 &args.expr,
+                &args.define,
             );
         }
         return inspect_solution(solution, args.json, args.view);
@@ -101,8 +105,8 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
     if args.view.is_some() {
         bail!("--view applies to solver solutions only");
     }
-    if !args.expr.is_empty() {
-        bail!("--expr applies to solver solutions only");
+    if !args.expr.is_empty() || !args.define.is_empty() {
+        bail!("--expr and --define apply to solver solutions only");
     }
     if args.json {
         return inspect_json(
@@ -113,8 +117,8 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
             args.r#match.as_deref(),
         );
     }
-    if !args.expr.is_empty() {
-        bail!("--expr applies to solver solutions only");
+    if !args.expr.is_empty() || !args.define.is_empty() {
+        bail!("--expr and --define apply to solver solutions only");
     }
     if !args.signal.is_empty() {
         bail!("--signal requires --json");
@@ -134,6 +138,7 @@ fn inspect_solution_signals(
     filter: Option<&str>,
     names: &[String],
     formulas: &[String],
+    defines: &[String],
 ) -> Result<()> {
     if listing && !(names.is_empty() && formulas.is_empty()) {
         bail!("choose --list/--match or --signal/--expr, not both");
@@ -172,7 +177,7 @@ fn inspect_solution_signals(
         let computed = if formulas.is_empty() {
             Vec::new()
         } else {
-            crate::inspect_expr::evaluate(solution, formulas)?
+            crate::inspect_expr::evaluate(solution, formulas, defines)?
         };
         let selected: Vec<Value> = selected
             .into_iter()

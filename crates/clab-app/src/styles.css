@@ -313,3 +313,7 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 /* "+ Add ..." actions are quiet accent-colored text, not boxed buttons. */
 [data-add], #add-curve, #add-input { padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: 0.8125rem; font-weight: 500; text-align: left; }
 [data-add]:hover:not(:disabled), #add-curve:hover:not(:disabled), #add-input:hover:not(:disabled) { text-decoration: underline; }
+
+#plot-signals { margin-bottom: 12px; }
+#plot-signals .plot-heading { margin: 0 0 6px; font-size: 0.9rem; font-weight: 500; }
+#plot-signals [data-add] { margin: 6px 0 4px; }
