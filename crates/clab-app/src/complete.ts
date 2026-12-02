@@ -42,8 +42,8 @@ const close = () => {
  * Suggestions while typing in `input`, like an editor's: the word at the caret is matched fuzzily against
  * `candidates()`, the matching letters are bold. Arrows choose, Tab or Enter accepts, Esc closes.
  * A candidate ending in `(` is a function and keeps the bracket.
- * With `whole`, the input holds one candidate: focusing it lists them all (a dropdown), the whole text is
- * the query, and accepting replaces all of it.
+ * With `whole`, the input holds one candidate or a formula: focusing it lists them all (a dropdown); while
+ * the text is a plain name, all of it is the query and accepting replaces all of it.
  */
 export function attachCompletion(input: HTMLInputElement, candidates: () => string[], whole = false) {
   let matches: { text: string; at: number[] }[] = [];
@@ -77,11 +77,14 @@ export function attachCompletion(input: HTMLInputElement, candidates: () => stri
     render();
   };
 
+  /** One plain name, nothing else: the whole field is the query. Once a formula starts, complete word by word. */
+  const single = () => whole && /^[\w.\s]*$/.test(input.value);
+
   const update = () => {
-    const text = whole ? input.value.trim() : tokenAt(input).text;
+    const text = single() ? input.value.trim() : tokenAt(input).text;
     selected = 0;
     if (!text) {
-      if (whole) return browse();
+      if (single()) return browse();
       matches = [];
       return render();
     }
@@ -96,7 +99,7 @@ export function attachCompletion(input: HTMLInputElement, candidates: () => stri
   };
 
   const accept = (index: number) => {
-    const { start, caret } = whole ? { start: 0, caret: input.value.length } : tokenAt(input);
+    const { start, caret } = single() ? { start: 0, caret: input.value.length } : tokenAt(input);
     input.setRangeText(matches[index].text, start, caret, "end");
     input.dispatchEvent(new Event("input", { bubbles: true }));
     matches = [];

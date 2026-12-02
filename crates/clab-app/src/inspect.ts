@@ -29,8 +29,8 @@ const isSolution = (result: object): result is SolutionResult => "kind" in resul
 /** Line styles of the Candidates; the Baseline is solid. */
 const DASHES = ["dash", "dot", "dashdot"];
 
-async function inspect<T>(file: string, signals: string[], view?: string): Promise<T> {
-  const outcome = await run("run_inspect", { file, signals, view });
+async function inspect<T>(file: string, signals: string[], view?: string, exprs: string[] = []): Promise<T> {
+  const outcome = await run("run_inspect", { file, signals, view, exprs });
   if (outcome.exit_code !== 0) {
     throw new Error(errorLine(outcome.stderr) ?? describe(outcome).message);
   }
@@ -126,7 +126,7 @@ export function setupInspect() {
     const input = document.createElement("input");
     input.name = name;
     input.value = value;
-    input.placeholder = "search signal…";
+    input.placeholder = "signal or formula…";
     input.autocomplete = "off";
     input.spellcheck = false;
     const caption = document.createElement("span");
@@ -390,8 +390,12 @@ export function setupInspect() {
     show(problems.join("; "), problems.length === 0);
   }
 
+  /** The formulas' values as signals named by their text. */
+  const withFormulas = async (path: string, formulas: string[]) =>
+    (await inspect<Signals>(path, [], undefined, formulas)).signals;
+
   /** Curves for the main file and each Candidate; a signal a Candidate lacks is skipped and named in `missing`. */
-  async function comparedCurves(curves: Curve[]): Promise<{ curves: Curve[]; missing: string[] }> {
+  async function comparedCurves(curves: Curve[], formulas: string[]): Promise<{ curves: Curve[]; missing: string[] }> {
     const rows = [...compareRoot.querySelectorAll<HTMLElement>(".input-row")];
     if (rows.length === 0) return { curves, missing: [] };
     const missing: string[] = [];
@@ -403,6 +407,8 @@ export function setupInspect() {
       if (!path) throw new Error(`${label}: choose a file`);
       const result = await inspect<SolutionResult | object>(path, []);
       if (!isSolution(result)) throw new Error(`${label}: not a solver solution`);
+      const computed = formulas.length ? await withFormulas(path, formulas).catch(() => []) : [];
+      result.signals.signals.push(...computed);
       const has = (name: string) => name === AXIS || result.signals.signals.some((signal) => signal.name === name);
       for (const curve of curves) {
         const lacking = [curve.x, curve.y].filter((name) => !has(name));
@@ -416,16 +422,20 @@ export function setupInspect() {
   async function plotCurves(): Promise<void> {
     const curves = selectedCurves();
     if (curves.length === 0) return show("Tick at least one curve", false);
-    const known = new Set(choices.map((choice) => choice.value));
-    const unknown = curves.flatMap(({ x, y }) => [x, y]).find((name) => !known.has(name));
-    if (unknown !== undefined) return show(`Unknown signal "${unknown}"`, false);
     submit.disabled = true;
     show("Plotting…");
     try {
-      const names = new Set(curves.flatMap(({ x, y }) => [x, y]));
-      names.delete(AXIS);
-      const data = solution ?? (await inspect<Signals>(file.value, [...names]));
-      const compared = await comparedCurves(curves);
+      // A field is a listed signal, or else a formula over a solver solution's signals.
+      const known = new Set(choices.map((choice) => choice.value));
+      const used = new Set(curves.flatMap(({ x, y }) => [x, y]));
+      used.delete(AXIS);
+      const formulas = [...used].filter((name) => !known.has(name));
+      const names = [...used].filter((name) => known.has(name));
+      if (formulas.length && !solution) throw new Error(`Unknown signal "${formulas[0]}" (formulas work for solver solutions only)`);
+      const base = solution ?? (await inspect<Signals>(file.value, names));
+      // A copy: the loaded solution must not keep this plot's formulas.
+      const data = formulas.length ? { ...base, signals: [...base.signals, ...(await withFormulas(file.value, formulas))] } : base;
+      const compared = await comparedCurves(curves, formulas);
       plot.hidden = false;
       const pressed = document.querySelector<HTMLElement>("#inspect-tools [aria-pressed=true]");
       // Keep the tool the user picked across redraws.

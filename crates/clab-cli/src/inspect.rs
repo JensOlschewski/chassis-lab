@@ -37,6 +37,10 @@ pub(crate) struct InspectArgs {
     /// Read one signal by its listed name; repeatable. Requires --json.
     #[arg(long)]
     signal: Vec<String>,
+    /// Evaluate a formula over a solver solution's signals, e.g. `m.bodies.A.cm.position.x * 1000`;
+    /// repeatable. Requires --json.
+    #[arg(long)]
+    expr: Vec<String>,
     /// Emit JSON for --list/--match or --signal (HDF5 or solver solution).
     #[arg(long)]
     json: bool,
@@ -74,22 +78,31 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
     }
     let kind = detect(&file)?;
     if let Kind::Solution(solution) = &kind {
-        if args.view.is_some() && (args.r#match.is_some() || !args.signal.is_empty() || args.list) {
+        if args.view.is_some()
+            && (args.r#match.is_some()
+                || !args.signal.is_empty()
+                || !args.expr.is_empty()
+                || args.list)
+        {
             bail!("--view cannot be combined with signal catalog options");
         }
-        if args.r#match.is_some() || args.list || !args.signal.is_empty() {
+        if args.r#match.is_some() || args.list || !args.signal.is_empty() || !args.expr.is_empty() {
             return inspect_solution_signals(
                 solution,
                 args.json,
                 args.list || args.r#match.is_some(),
                 args.r#match.as_deref(),
                 &args.signal,
+                &args.expr,
             );
         }
         return inspect_solution(solution, args.json, args.view);
     }
     if args.view.is_some() {
         bail!("--view applies to solver solutions only");
+    }
+    if !args.expr.is_empty() {
+        bail!("--expr applies to solver solutions only");
     }
     if args.json {
         return inspect_json(
@@ -99,6 +112,9 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
             args.list || args.r#match.is_some(),
             args.r#match.as_deref(),
         );
+    }
+    if !args.expr.is_empty() {
+        bail!("--expr applies to solver solutions only");
     }
     if !args.signal.is_empty() {
         bail!("--signal requires --json");
@@ -117,12 +133,13 @@ fn inspect_solution_signals(
     listing: bool,
     filter: Option<&str>,
     names: &[String],
+    formulas: &[String],
 ) -> Result<()> {
-    if listing && !names.is_empty() {
-        bail!("choose --list/--match or --signal, not both");
+    if listing && !(names.is_empty() && formulas.is_empty()) {
+        bail!("choose --list/--match or --signal/--expr, not both");
     }
-    if !names.is_empty() && !json {
-        bail!("--signal requires --json");
+    if !(names.is_empty() && formulas.is_empty()) && !json {
+        bail!("--signal and --expr require --json");
     }
     let catalog = clab_core::solution::catalog(solution)?;
     let axis = &solution["time"];
@@ -152,6 +169,20 @@ fn inspect_solution_signals(
                 Ok(json!({"name": name,"unit":"","values":s.values}))
             })
             .collect::<Result<Vec<_>>>()?;
+        let computed = if formulas.is_empty() {
+            Vec::new()
+        } else {
+            crate::inspect_expr::evaluate(solution, formulas)?
+        };
+        let selected: Vec<Value> = selected
+            .into_iter()
+            .chain(
+                formulas
+                    .iter()
+                    .zip(computed)
+                    .map(|(name, values)| json!({"name": name, "unit": "", "values": values})),
+            )
+            .collect();
         println!("{}", json!({"axis":axis,"signals":selected}));
     }
     Ok(())

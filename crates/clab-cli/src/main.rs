@@ -9,6 +9,7 @@ mod analyze;
 mod compare;
 mod convert;
 mod inspect;
+mod inspect_expr;
 mod license;
 mod matlab;
 mod optimize;

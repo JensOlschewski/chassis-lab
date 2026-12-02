@@ -402,3 +402,40 @@ fn solution_in_the_old_format_asks_to_solve_again() {
         "{output:?}"
     );
 }
+
+#[test]
+fn solution_formulas_are_evaluated_next_to_plain_signals() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("solution.json");
+    fs::write(&path, r#"{"format":2,"time":[0,1,2],"bodies":{},"characteristics":{"wheel_velocities":{"l_wc":[[1,null,3],[0,0,0],[0,0,0]]}}}"#).unwrap();
+    let x = "characteristics.wheel_velocities.l_wc.x";
+    let data = inspect_json(
+        &path,
+        &[
+            "--signal",
+            "time",
+            "--expr",
+            &format!("{x} * 1000"),
+            "--expr",
+            "gradient(time) + 1",
+        ],
+    );
+    assert_eq!(data["signals"][0]["name"], "time");
+    assert_eq!(data["signals"][1]["name"], format!("{x} * 1000"));
+    assert_eq!(
+        data["signals"][1]["values"],
+        serde_json::json!([1000.0, null, 3000.0])
+    );
+    assert_eq!(
+        data["signals"][2]["values"],
+        serde_json::json!([2.0, 2.0, 2.0])
+    );
+    for flags in [
+        &["--json", "--expr", "nope + 1"][..],
+        &["--json", "--expr", "__import__('os')"],
+        &["--expr", "time"],
+        &["--json", "--list", "--expr", "time"],
+    ] {
+        assert!(!inspect(&path, flags).status.success(), "{flags:?}");
+    }
+}

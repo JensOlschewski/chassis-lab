@@ -1562,7 +1562,7 @@ fn logo(py: Python<'_>) -> Bound<'_, PyBytes> {
     )
 }
 
-fn add_venv_site_packages(py: Python<'_>) -> PyResult<()> {
+pub(crate) fn add_venv_site_packages(py: Python<'_>) -> PyResult<()> {
     let venv = env::var_os("VIRTUAL_ENV")
         .map(Into::into)
         .or_else(|| env::current_dir().ok().and_then(|path| find_venv(&path)));

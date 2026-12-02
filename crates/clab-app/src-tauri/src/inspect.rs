@@ -9,6 +9,9 @@ pub struct InspectRequest {
     file: PathBuf,
     /// Signals to read; empty lists the file's signals instead.
     signals: Vec<String>,
+    /// Formulas over a solver solution's signals, evaluated by `clab inspect --expr`.
+    #[serde(default)]
+    exprs: Vec<String>,
     /// Layout file for the solution viewer; ignored for HDF5.
     #[serde(default)]
     view: Option<PathBuf>,
@@ -21,11 +24,14 @@ impl InspectRequest {
         let solution_json = file
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("json"));
-        if self.signals.is_empty() && !solution_json {
+        if self.signals.is_empty() && self.exprs.is_empty() && !solution_json {
             args.push("--list".into());
         }
         for signal in &self.signals {
             args.extend(["--signal".into(), signal.into()]);
+        }
+        for expr in &self.exprs {
+            args.extend(["--expr".into(), expr.into()]);
         }
         if let Some(view) = self
             .view
@@ -47,6 +53,7 @@ mod tests {
         InspectRequest {
             file: PathBuf::from("\"/data/run.h5\" "),
             signals: signals.iter().map(|signal| signal.to_string()).collect(),
+            exprs: Vec::new(),
             view: None,
         }
     }
@@ -61,6 +68,21 @@ mod tests {
             "--json",
             "--view",
             "/data/layout.json",
+            "/data/solution.json",
+        ];
+        assert_eq!(request.args(), expected.map(OsString::from));
+    }
+
+    #[test]
+    fn passes_each_formula() {
+        let mut request = request(&[]);
+        request.file = "/data/solution.json".into();
+        request.exprs = vec!["a.x * 2".into()];
+        let expected = [
+            "inspect",
+            "--json",
+            "--expr",
+            "a.x * 2",
             "/data/solution.json",
         ];
         assert_eq!(request.args(), expected.map(OsString::from));
