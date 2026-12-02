@@ -71,7 +71,7 @@ export function setupInspect() {
   const layout = form.elements.namedItem("view") as HTMLInputElement;
   const curvesRoot = document.querySelector<HTMLElement>("#curves")!;
   const addButton = document.querySelector<HTMLButtonElement>("#add-curve")!;
-  const signalsRoot = document.querySelector<HTMLElement>("#plot-signals")!;
+  const signalsRoot = document.querySelector<HTMLDetailsElement>("#plot-signals")!;
   const compareRoot = document.querySelector<HTMLElement>("#compare-files")!;
   const compareBox = document.querySelector<HTMLElement>("#inspect-compare")!;
   const compareButton = document.querySelector<HTMLButtonElement>("#add-compare")!;
@@ -231,28 +231,37 @@ export function setupInspect() {
     ["Expression", "Same as Optimize: signals of this file, + - * / ^ .* ./ .^, pi, .x .y .z, and abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
     ["Order", "Signals can use each other in any order."],
   ];
-  const signalsTitle = element("h3", "Signals", "plot-heading");
-  signalsTitle.append(helpMark("Signals", () => showSignalsHelp("Signals", "A named value computed from this file's signals.", signalsHelp)));
+  const defineBox = document.querySelector<HTMLInputElement>("#define-signals")!;
+  const defineLabel = document.querySelector<HTMLElement>("#define-label")!;
   const signalsTable = element("table", "", "grid");
   const signalsHead = signalsTable.createTHead().insertRow();
   ["Name", "Expression", ""].forEach((text) => signalsHead.append(element("th", text)));
   const signalsBody = signalsTable.createTBody();
+  // The same grid as Optimize's tables: cell selection, copy and paste.
   setupGrid(signalsBody, () => {});
   const signalsAdd = element("button", "");
   Object.assign(signalsAdd, { type: "button" });
   signalsAdd.dataset.add = "signal";
   const scroll = element("div", "", "grid-scroll");
   scroll.append(signalsTable);
-  signalsRoot.append(signalsTitle, scroll, signalsAdd);
+  signalsRoot.append(scroll, signalsAdd);
+  // The same header as Optimize's sections.
+  signalsRoot.querySelector("summary")!.append(helpMark("Signals", () => showSignalsHelp("Signals", "A named value computed from this file's signals.", signalsHelp)));
   new MutationObserver(() => {
     signalsAdd.textContent = `+ Add ${signalsBody.rows.length ? "another " : ""}signal`;
   }).observe(signalsBody, { childList: true });
   signalsAdd.textContent = "+ Add signal";
+  // Ticking shows the table with one empty row to start with.
+  defineBox.addEventListener("change", () => {
+    signalsRoot.hidden = !defineBox.checked;
+    signalsRoot.open = true;
+    if (defineBox.checked && signalsBody.rows.length === 0) addSignalRow();
+  });
 
   const definedNames = () => definitions().map(([name]) => name);
-  /** The Signals table's filled rows as `[name, expression]`. */
+  /** The Signals table's filled rows as `[name, expression]`; none while the box is unticked. */
   const definitions = (): [string, string][] =>
-    [...signalsBody.rows].flatMap((row) => {
+    (defineBox.checked ? [...signalsBody.rows] : []).flatMap((row) => {
       const [name, expr] = [...row.querySelectorAll("input")].map((input) => input.value.trim());
       return name || expr ? [[name, expr] as [string, string]] : [];
     });
@@ -298,6 +307,8 @@ export function setupInspect() {
     solution = null;
     signalsBody.replaceChildren();
     signalsRoot.hidden = true;
+    defineBox.checked = false;
+    defineLabel.hidden = true;
     curvesRoot.replaceChildren();
     compareRoot.replaceChildren();
     compareBox.hidden = true;
@@ -335,10 +346,12 @@ export function setupInspect() {
   /** Lists the file's signals and starts with one default row; false if that failed. */
   async function loadSignals(): Promise<boolean> {
     clear();
-    showBody("signals");
+    showBody("none");
     show("Loading signals…");
     try {
       const result = await inspect<SolutionResult | { summary: Summary; signals: SignalInfo[] }>(file.value, []);
+      // Shown only now: the viewer needs a visible box to size itself.
+      showBody("signals");
       let signals: SignalInfo[];
       if (isSolution(result)) {
         solution = result.signals;
@@ -359,7 +372,7 @@ export function setupInspect() {
         .map((signal) => ({ value: signal.name, text: labelOf(signal) }));
       choices = [{ value: AXIS, text: AXIS }, ...sorted];
       // Formulas only exist for solver solutions.
-      signalsRoot.hidden = !solution;
+      defineLabel.hidden = !solution;
       addRow();
       updateRemoveButtons();
       compareBox.hidden = !solution;

@@ -273,11 +273,11 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 .grid input[data-kind=expression], .grid input[data-kind=text] { text-align: left; font-variant-numeric: normal; }
 .grid input:disabled { color: var(--muted); opacity: 1; background: transparent; }
 .grid-scroll { overflow-x: auto; }
-#solve-sections details, #optimize-sections details, #inspect-signals > details { margin-bottom: 8px; }
-#solve-sections summary, #optimize-sections summary, #inspect-signals > details > summary { cursor: pointer; margin: 6px 0; list-style: none; }
-#solve-sections summary::-webkit-details-marker, #optimize-sections summary::-webkit-details-marker, #inspect-signals > details > summary::-webkit-details-marker { display: none; }
-#solve-sections summary::before, #optimize-sections summary::before, #inspect-signals > details > summary::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform 0.1s; }
-#solve-sections details[open] > summary::before, #optimize-sections details[open] > summary::before, #inspect-signals > details[open] > summary::before { transform: rotate(90deg); }
+#solve-sections details, #optimize-sections details, #inspect-signals > details, #plot-signals { margin-bottom: 8px; }
+#solve-sections summary, #optimize-sections summary, #inspect-signals > details > summary, #plot-signals > summary { cursor: pointer; margin: 6px 0; list-style: none; }
+#solve-sections summary::-webkit-details-marker, #optimize-sections summary::-webkit-details-marker, #inspect-signals > details > summary::-webkit-details-marker, #plot-signals > summary::-webkit-details-marker { display: none; }
+#solve-sections summary::before, #optimize-sections summary::before, #inspect-signals > details > summary::before, #plot-signals > summary::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform 0.1s; }
+#solve-sections details[open] > summary::before, #optimize-sections details[open] > summary::before, #inspect-signals > details[open] > summary::before, #plot-signals[open] > summary::before { transform: rotate(90deg); }
 .actions { align-items: center; }
 #optimize-adjusted[hidden] { display: none; }
 #optimize-sections .grid td:last-child { width: 1%; white-space: nowrap; text-align: center; }
@@ -314,6 +314,8 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 [data-add], #add-curve, #add-input { padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: 0.8125rem; font-weight: 500; text-align: left; }
 [data-add]:hover:not(:disabled), #add-curve:hover:not(:disabled), #add-input:hover:not(:disabled) { text-decoration: underline; }
 
-#plot-signals { margin-bottom: 12px; }
-#plot-signals .plot-heading { margin: 0 0 6px; font-size: 0.9rem; font-weight: 500; }
+#define-label { margin-bottom: 8px; font-size: 0.8125rem; }
+#define-label[hidden], #plot-signals[hidden] { display: none; }
+#plot-signals .grid td:last-child { width: 1%; white-space: nowrap; text-align: center; }
+#plot-signals .grid td:last-child button { padding: 2px 8px; }
 #plot-signals [data-add] { margin: 6px 0 4px; }
