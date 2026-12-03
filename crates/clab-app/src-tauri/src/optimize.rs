@@ -153,7 +153,8 @@ pub struct OptimizeRequest {
     /// The adjusted form; without it the problem file runs as it is.
     problem: Option<Problem>,
     design: Option<PathBuf>,
-    /// The result file; a dry run writes to a scratch file instead.
+    /// The result file; a dry run writes its result to a scratch file instead and
+    /// keeps only the solution files, named after this path.
     output: Option<PathBuf>,
     force: bool,
     dry_run: bool,
@@ -165,6 +166,8 @@ pub struct Prepared {
     output: PathBuf,
     _problem_file: Option<NamedTempFile>,
     scratch: Option<TempDir>,
+    /// A dry run's result path: its solution files are copied out of the scratch directory.
+    keep: Option<PathBuf>,
 }
 
 impl OptimizeRequest {
@@ -207,11 +210,17 @@ impl OptimizeRequest {
                 (Some(dir), output)
             }
         };
+        let keep = self
+            .output
+            .as_deref()
+            .filter(|_| self.dry_run)
+            .map(clean_path);
         Ok(Prepared {
             problem,
             output,
             _problem_file: problem_file,
             scratch,
+            keep,
         })
     }
 
@@ -239,6 +248,28 @@ impl OptimizeRequest {
 }
 
 impl Prepared {
+    /// Copies a dry run's `result-<alias>-solution.json` files beside the requested
+    /// result path as `<stem>-<alias>-solution.json`, before the scratch directory goes.
+    pub fn keep_solutions(&self) -> Result<(), String> {
+        let (Some(scratch), Some(keep)) = (&self.scratch, &self.keep) else {
+            return Ok(());
+        };
+        let stem = keep.file_stem().unwrap_or_default().to_string_lossy();
+        let entries = std::fs::read_dir(scratch.path()).map_err(|error| error.to_string())?;
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(alias) = name
+                .strip_prefix("result-")
+                .and_then(|n| n.strip_suffix("-solution.json"))
+            {
+                let target = keep.with_file_name(format!("{stem}-{alias}-solution.json"));
+                std::fs::copy(entry.path(), &target)
+                    .map_err(|error| format!("{}: {error}", target.display()))?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn result(&self) -> Result<Value, String> {
         let text = std::fs::read_to_string(&self.output)
             .map_err(|error| format!("{}: {error}", self.output.display()))?;
@@ -365,5 +396,17 @@ mod tests {
         assert_ne!(Some(&prepared.output), request.output.as_ref());
         std::fs::write(&prepared.output, r#"{"J": 1}"#).unwrap();
         assert_eq!(prepared.result().unwrap()["J"], 1);
+    }
+
+    #[test]
+    fn a_dry_run_keeps_only_the_solution_files() {
+        let request = request(None, true);
+        let prepared = request.prepare().unwrap();
+        let scratch = prepared.output.parent().unwrap();
+        std::fs::write(scratch.join("result-pwt-solution.json"), "{}").unwrap();
+        prepared.keep_solutions().unwrap();
+        let out = request.output.as_ref().unwrap();
+        assert!(out.with_file_name("out-pwt-solution.json").is_file());
+        assert!(!out.exists());
     }
 }

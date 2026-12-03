@@ -109,7 +109,6 @@
         <p id="inspect-status" class="status" role="status"></p>
 
         <form id="inspect-signals" hidden>
-          <dl id="inspect-info" class="info" hidden></dl>
           <pre id="inspect-summary" class="info" hidden></pre>
           <details id="inspect-viewer-section" open hidden>
             <summary><span>Viewer</span></summary>
@@ -127,6 +126,18 @@
           </details>
           <details id="inspect-plot-section" open>
             <summary><span>Plot</span></summary>
+            <div id="define-label" hidden>
+              <label class="check"><input type="checkbox" id="define-signals" />Define own signals</label>
+            </div>
+            <details id="plot-signals" open hidden>
+              <summary>Signals</summary>
+            </details>
+            <dialog id="inspect-help" class="help-dialog">
+              <h2></h2>
+              <p></p>
+              <dl></dl>
+              <menu><button type="button">Close</button></menu>
+            </dialog>
             <div id="curves" class="curves"></div>
             <button type="button" id="add-curve" data-add="curve" disabled>+ Add curve</button>
             <div class="path-row actions">
@@ -264,8 +275,6 @@
                   <button type="button" data-browse="file" data-target="design" data-extensions="json">Browse…</button>
               </span>
           </label>
-          <label class="check"><input type="checkbox" name="dry_run" /> Dry run: evaluate the start design only</label>
-
 
           <label class="check"><input type="checkbox" id="optimize-adjust" /> Adjust problem parameters</label>
 
@@ -275,6 +284,7 @@
 
           <div class="path-row actions">
             <button type="submit" class="primary">Optimize</button>
+            <button type="button" id="optimize-dry-run" title="Evaluate the start design only, without optimizing">Dry run</button>
             <button type="button" id="optimize-save" hidden>Save problem…</button>
             <button type="button" id="optimize-view" hidden>View result</button>
             <button type="button" id="optimize-stop" hidden>Stop</button>

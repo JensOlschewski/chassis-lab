@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { ask, save } from "@tauri-apps/plugin-dialog";
 import { pick, setupBrowse } from "./browse";
-import { attachCompletion } from "./complete";
+import { FUNCTIONS, attachCompletion } from "./complete";
 import { setupGrid } from "./grid";
 import { Help, helpMark, setupHelp } from "./help";
 import { Section } from "./parameters";
@@ -44,9 +44,6 @@ function paths(alias: string, names: ModelNames): string[] {
     }
     return list;
 }
-
-/** Functions an expression may call, as `docs/optimize-problem.md` lists them; a bracket marks a call. */
-const FUNCTIONS = "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1 inside".split(" ").map((name) => `${name}(`);
 
 type Kind = "models" | "volumes" | "optimizer" | "design" | "signals" | "objectives" | "constraints";
 
@@ -177,7 +174,9 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
 ];
 
 /** `model.toml` gives `model-optimized.json` unless the user chooses another file. */
-const defaultOutput = (problem: string) => problem.replace(/\.toml$/i, "") + "-optimized.json";
+const defaultOutput = (problem: string, dryRun: boolean) => problem.replace(/\.toml$/i, "") + (dryRun ? "-dry-run.json" : "-optimized.json");
+/** The solution file Optimize writes beside a result path for one model. */
+const solutionPath = (output: string, alias: string) => output.replace(/\.json$/i, `-${alias}-solution.json`);
 
 export function setupOptimize(openInSolve: (path: string) => void, openInInspect: (path: string) => void) {
     const form = document.querySelector<HTMLFormElement>("#optimize-form")!;
@@ -187,6 +186,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
     const adjusted = document.querySelector<HTMLElement>("#optimize-adjusted")!;
     const sectionsRoot = document.querySelector<HTMLElement>("#optimize-sections")!;
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const dryRunButton = document.querySelector<HTMLButtonElement>("#optimize-dry-run")!;
     const stop = document.querySelector<HTMLButtonElement>("#optimize-stop")!;
     const view = document.querySelector<HTMLButtonElement>("#optimize-view")!;
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
@@ -463,8 +463,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         });
     };
 
-    form.addEventListener("submit", async (event) => {
-        event.preventDefault();
+    const run = async (dryRun: boolean) => {
         const path = clean(field("problem").value);
         if (!loaded) {
             show(path ? "The problem file could not be read" : "Choose a problem file", false);
@@ -477,12 +476,13 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             show(error instanceof Error ? error.message : String(error), false);
             return;
         }
-        const dryRun = field("dry_run").checked;
-        // The result goes beside the problem file; a dry run writes none.
-        const output = dryRun ? null : defaultOutput(path);
+        // The result goes beside the problem file. A dry run keeps only the solution file for Inspect.
+        const output = defaultOutput(path, dryRun);
+        const alias = Object.keys(problem.models)[0];
+        const written = dryRun ? solutionPath(output, alias) : output;
         let force = false;
-        if (output && (await invoke<string>("path_kind", { path: output })) !== "missing") {
-            const replace = await ask(`${output} exists. Replace it?`, { title: "Result file", okLabel: "Replace", cancelLabel: "Cancel" });
+        if ((await invoke<string>("path_kind", { path: written })) !== "missing") {
+            const replace = await ask(`${written} exists. Replace it?`, { title: dryRun ? "Solution file" : "Result file", okLabel: "Replace", cancelLabel: "Cancel" });
             if (!replace) return;
             force = true;
         }
@@ -493,6 +493,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         stopped = false;
         view.hidden = true;
         submit.disabled = true;
+        dryRunButton.disabled = true;
         stop.hidden = false;
         log.textContent = "";
         show(dryRun ? "Evaluating the start design…" : "Optimizing…");
@@ -514,13 +515,10 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             };
             const { outcome } = await invoke<{ outcome: Outcome }>("run_optimize", { request, onLine });
             if (outcome.exit_code === 0) {
-                show(dryRun ? "Evaluated" : `Optimized, result in ${output}`);
-                if (output) {
-                    // Optimize wrote one solution per model beside the result; the first model is shown.
-                    const alias = Object.keys(problem.models)[0];
-                    view.onclick = () => openInInspect(output.replace(/\.json$/i, `-${alias}-solution.json`));
-                    view.hidden = false;
-                }
+                show(dryRun ? `Evaluated, solution in ${written}` : `Optimized, result in ${output}`);
+                // One solution per model is written beside the result; the first model is shown.
+                view.onclick = () => openInInspect(solutionPath(output, alias));
+                view.hidden = false;
             } else {
                 show(stopped ? "Stopped" : (errorLine(outcome.stderr) ?? `clab exited with ${outcome.exit_code}`), false);
             }
@@ -529,6 +527,13 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         } finally {
             stop.hidden = true;
             submit.disabled = false;
+            dryRunButton.disabled = false;
         }
+    };
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        void run(false);
     });
+    dryRunButton.addEventListener("click", () => void run(true));
 }

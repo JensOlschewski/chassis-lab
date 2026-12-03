@@ -15,6 +15,8 @@ export interface Summary {
   samples: number;
   signals: number;
   test_metadata: number | null;
+  /** The summary box text, as the CLI prints it. */
+  text: string;
 }
 
 export interface Signals {

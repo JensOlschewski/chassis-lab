@@ -79,7 +79,7 @@ pub fn catalog(solution: &Value) -> Result<std::collections::BTreeMap<String, Si
     bodies(solution)?;
     let n = time(solution)?.len();
     let mut out = BTreeMap::new();
-    for key in ["time", "bodies", "joints", "characteristics"] {
+    for key in ["time", "bodies", "joints", "characteristics", "drives"] {
         walk(&mut out, key.into(), &solution[key], n)?;
     }
     Ok(out)

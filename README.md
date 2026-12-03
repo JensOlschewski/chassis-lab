@@ -143,6 +143,15 @@ clab inspect reports/solution.json --view [VIEW_FILE]
 - `--signal NAME --json` returns selected values and the time axis for HDF5
   files or solver solutions. Repeat `--signal` to select multiple signals;
   append `.x`, `.y`, or `.z` to select a vector component.
+- `--expr FORMULA --json` evaluates a formula over the signals of a solver
+  solution or an HDF5 file with numpy, e.g.
+  `clab inspect solution.json --json --expr "pwt.characteristics.wheel_velocities.l_wc.z * 1000"`.
+  Repeat `--expr` for several. `--define NAME=EXPRESSION` names a formula the
+  others may use, in any order, like Optimize's `[signals]`. Same syntax as Optimize formulas: `+ - * / ^`,
+  `.* ./ .^`, `pi`, `.x .y .z`, and `abs sqrt atan atan2 rad2deg deg2rad round
+  numel max min mean gradient cross dot vecnorm interp1` (not `inside`). Needs
+  at least one signal name; in an HDF5 file `time` is the axis. Missing or
+  non-finite samples are `null`.
 - In `problem.toml`, prefix a listed solution path with its `[models]` alias,
   e.g. `pwt.characteristics.wheel_velocities.l_wc.x`.
 - `--view [FILE]` opens the solution viewer; `FILE` optionally specifies a

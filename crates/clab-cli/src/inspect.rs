@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -37,6 +39,13 @@ pub(crate) struct InspectArgs {
     /// Read one signal by its listed name; repeatable. Requires --json.
     #[arg(long)]
     signal: Vec<String>,
+    /// Evaluate a formula over the signals of a solver solution or HDF5 file, e.g. `m.bodies.A.cm.position.x * 1000`;
+    /// repeatable. Requires --json.
+    #[arg(long)]
+    expr: Vec<String>,
+    /// Name a formula the --expr formulas may use, as NAME=EXPRESSION; repeatable.
+    #[arg(long, value_name = "NAME=EXPRESSION")]
+    define: Vec<String>,
     /// Emit JSON for --list/--match or --signal (HDF5 or solver solution).
     #[arg(long)]
     json: bool,
@@ -74,19 +83,26 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
     }
     let kind = detect(&file)?;
     if let Kind::Solution(solution) = &kind {
-        if args.view.is_some() && (args.r#match.is_some() || !args.signal.is_empty() || args.list) {
+        if args.view.is_some()
+            && (args.r#match.is_some()
+                || !args.signal.is_empty()
+                || !args.expr.is_empty()
+                || args.list)
+        {
             bail!("--view cannot be combined with signal catalog options");
         }
-        if args.r#match.is_some() || args.list || !args.signal.is_empty() {
+        if args.r#match.is_some() || args.list || !args.signal.is_empty() || !args.expr.is_empty() {
             return inspect_solution_signals(
                 solution,
                 args.json,
                 args.list || args.r#match.is_some(),
                 args.r#match.as_deref(),
                 &args.signal,
+                &args.expr,
+                &args.define,
             );
         }
-        return inspect_solution(solution, args.json, args.view);
+        return inspect_solution(&file, solution, args.json, args.view);
     }
     if args.view.is_some() {
         bail!("--view applies to solver solutions only");
@@ -98,7 +114,12 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
             &args.signal,
             args.list || args.r#match.is_some(),
             args.r#match.as_deref(),
+            &args.expr,
+            &args.define,
         );
+    }
+    if !args.expr.is_empty() || !args.define.is_empty() {
+        bail!("--expr and --define require --json");
     }
     if !args.signal.is_empty() {
         bail!("--signal requires --json");
@@ -117,12 +138,14 @@ fn inspect_solution_signals(
     listing: bool,
     filter: Option<&str>,
     names: &[String],
+    formulas: &[String],
+    defines: &[String],
 ) -> Result<()> {
-    if listing && !names.is_empty() {
-        bail!("choose --list/--match or --signal, not both");
+    if listing && !(names.is_empty() && formulas.is_empty()) {
+        bail!("choose --list/--match or --signal/--expr, not both");
     }
-    if !names.is_empty() && !json {
-        bail!("--signal requires --json");
+    if !(names.is_empty() && formulas.is_empty()) && !json {
+        bail!("--signal and --expr require --json");
     }
     let catalog = clab_core::solution::catalog(solution)?;
     let axis = &solution["time"];
@@ -152,12 +175,32 @@ fn inspect_solution_signals(
                 Ok(json!({"name": name,"unit":"","values":s.values}))
             })
             .collect::<Result<Vec<_>>>()?;
+        let computed = if formulas.is_empty() {
+            Vec::new()
+        } else {
+            crate::inspect_expr::evaluate(solution, formulas, defines)?
+        };
+        let selected: Vec<Value> = selected
+            .into_iter()
+            .chain(
+                formulas
+                    .iter()
+                    .zip(computed)
+                    .map(|(name, values)| json!({"name": name, "unit": "", "values": values})),
+            )
+            .collect();
         println!("{}", json!({"axis":axis,"signals":selected}));
     }
     Ok(())
 }
 
-fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>) -> Result<()> {
+fn inspect_solution(
+    file: &Path,
+    solution: &Value,
+    json: bool,
+    view: Option<Option<PathBuf>>,
+) -> Result<()> {
+    let header = format!("source: {}\nkind: solver solution\n", file.display());
     let layout = match &view {
         Some(Some(path)) => Some(ViewLayout::load(path)?),
         _ => None,
@@ -167,7 +210,7 @@ fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>)
         let frames = (view.is_some() || solution.get("bodies").is_some())
             .then(|| clab_core::view::frames_from_solution(solution, layout.as_ref()))
             .transpose()?;
-        let summary = solution::render_summary(solution)?;
+        let summary = header + &solution::render_summary(solution)?;
         println!(
             "{}",
             json!({
@@ -180,7 +223,7 @@ fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>)
     } else if view.is_some() {
         view_solution(solution, layout.as_ref())?;
     } else {
-        print!("{}", solution::render_summary(solution)?);
+        print!("{header}{}", solution::render_summary(solution)?);
     }
     Ok(())
 }
@@ -236,12 +279,14 @@ fn inspect_json(
     names: &[String],
     list: bool,
     match_text: Option<&str>,
+    formulas: &[String],
+    defines: &[String],
 ) -> Result<()> {
     if !matches!(kind, Kind::Hdf5) {
         bail!("--json supports .h5 or .hdf5 files only");
     }
-    if list == !names.is_empty() {
-        bail!("--json needs exactly one of --list/--match or --signal");
+    if list == (!names.is_empty() || !formulas.is_empty()) {
+        bail!("--json needs exactly one of --list/--match or --signal/--expr");
     }
     let file = CanonicalFile::open(path)
         .with_context(|| format!("failed to inspect HDF5 '{}'", path.display()))?;
@@ -276,6 +321,7 @@ fn inspect_json(
                 "signals": summary.signal_count,
                 "test_metadata": (summary.source_kind == SourceKind::Measurement)
                     .then(|| file.test_info().len()),
+                "text": hdf5_summary(&file)?,
             },
             "signals": signals,
         })
@@ -291,7 +337,37 @@ fn inspect_json(
                 }))
             })
             .collect::<Result<Vec<_>>>()?;
-        json!({ "axis": file.read_axis()?, "signals": signals })
+        let axis = file.read_axis()?;
+        let mut signals = signals;
+        if !formulas.is_empty() {
+            // Every signal a formula mentions is read; `time` is the axis unless a signal has that name.
+            let all = file
+                .signals()
+                .iter()
+                .filter(|info| {
+                    formulas
+                        .iter()
+                        .chain(defines)
+                        .any(|f| f.contains(&info.safe_name))
+                })
+                .map(|info| {
+                    let signal = file.read_signal(&info.safe_name, None, None)?;
+                    Ok((info.safe_name.clone(), json!(signal.values)))
+                })
+                .collect::<Result<BTreeMap<String, Value>>>()?;
+            let time = json!(axis);
+            let mut all: BTreeMap<&str, &Value> =
+                all.iter().map(|(k, v)| (k.as_str(), v)).collect();
+            all.entry("time").or_insert(&time);
+            let computed = crate::inspect_expr::evaluate_signals(all, formulas, defines)?;
+            signals.extend(
+                formulas
+                    .iter()
+                    .zip(computed)
+                    .map(|(name, values)| json!({"name": name, "unit": "", "values": values})),
+            );
+        }
+        json!({ "axis": axis, "signals": signals })
     };
     println!("{document}");
     Ok(())
@@ -324,36 +400,46 @@ fn inspect_svc_json(path: &Path, signals: bool, match_text: Option<&str>) -> Res
     Ok(())
 }
 
+/// The summary box of an HDF5 file, in the same `label: value` form as a solution's.
+fn hdf5_summary(file: &CanonicalFile) -> Result<String> {
+    let summary = file.summary();
+    let mut out = String::new();
+    writeln!(out, "source: {}", summary.source_file)?;
+    writeln!(out, "kind: {}", summary.source_kind.as_str())?;
+    writeln!(out, "signals: {}", summary.signal_count)?;
+    writeln!(out, "samples: {}", summary.sample_count)?;
+    // A simulation's axis is sample indices; only a measurement has time.
+    if summary.source_kind == SourceKind::Measurement {
+        let axis = file.read_axis()?;
+        if let (Some(first), Some(last)) = (axis.first(), axis.last()) {
+            writeln!(out, "time: {first:.4} to {last:.4}")?;
+        }
+    }
+    for (label, value) in [
+        ("test", summary.test.clone()),
+        ("subtest", summary.subtest.clone()),
+        ("setup", summary.setup.clone()),
+        ("phase", summary.phase.clone()),
+        ("offset", summary.offset_mm.map(|mm| format!("{mm} mm"))),
+    ] {
+        if let Some(value) = value {
+            writeln!(out, "{label}: {value}")?;
+        }
+    }
+    writeln!(out, "schema version: {}", summary.schema_version)?;
+    if summary.source_kind == SourceKind::Measurement {
+        writeln!(out, "test metadata: {}", file.test_info().len())?;
+    }
+    Ok(out)
+}
+
 fn inspect_hdf5(path: &Path, signals: bool, match_text: Option<&str>) -> Result<()> {
     let file = CanonicalFile::open(path)
         .with_context(|| format!("failed to inspect HDF5 '{}'", path.display()))?;
-    let summary = file.summary();
-    if let Some(warning) = summary.legacy_warning() {
+    if let Some(warning) = file.summary().legacy_warning() {
         eprintln!("warning: {warning}");
     }
-    println!("source file: {}", summary.source_file);
-    println!("schema version: {}", summary.schema_version);
-    println!("source kind: {}", summary.source_kind.as_str());
-    if let Some(test) = &summary.test {
-        println!("test: {test}");
-    }
-    if let Some(subtest) = &summary.subtest {
-        println!("subtest: {subtest}");
-    }
-    if let Some(setup) = &summary.setup {
-        println!("setup: {setup}");
-    }
-    if let Some(phase) = &summary.phase {
-        println!("phase: {phase}");
-    }
-    if let Some(offset) = summary.offset_mm {
-        println!("offset: {offset} mm");
-    }
-    println!("samples: {}", summary.sample_count);
-    println!("signals: {}", summary.signal_count);
-    if summary.source_kind == SourceKind::Measurement {
-        println!("test metadata: {}", file.test_info().len());
-    }
+    print!("{}", hdf5_summary(&file)?);
     if signals {
         let rows = match match_text {
             Some(text) => file.matching_signals(text),

@@ -54,6 +54,9 @@ end
 if isfield(history, 'characteristics')
     solution.characteristics = history.characteristics;
 end
+if isfield(history, 'drives')
+    solution.drives = history.drives;
+end
 end
 
 function name = uniqueName(group, name, kind)

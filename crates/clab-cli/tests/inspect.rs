@@ -72,7 +72,10 @@ fn inspects_measurement_hdf5_and_lists_channels() {
     assert!(stdout.contains("example-measurement-knc-vertical.acd"));
     assert!(stdout.contains("schema version: 2"));
     assert!(
-        stdout.contains("source kind: measurement\ntest: knc\nsubtest: vertical\nsetup: b0e0f1r1\nsamples: 4096\nsignals: 49\ntest metadata: 5")
+        stdout.contains("kind: measurement\nsignals: 49\nsamples: 4096\n")
+            && stdout.contains(
+                "test: knc\nsubtest: vertical\nsetup: b0e0f1r1\nschema version: 2\ntest metadata: 5"
+            )
     );
     assert!(stdout.contains("SIGNAL\tCOMPONENT\tUNIT\tSOURCE"));
     assert!(stdout.contains("lfwcx"));
@@ -270,6 +273,36 @@ fn json_lists_signals_and_reads_values_with_axis() {
 }
 
 #[test]
+fn hdf5_formulas_are_evaluated_over_signals_and_the_axis() {
+    let directory = tempdir().unwrap();
+    let path = convert_example_measurement(directory.path());
+    let catalog = inspect_json(&path, &["--list"]);
+    let name = catalog["signals"][0]["name"].as_str().unwrap().to_owned();
+    let plain = inspect_json(&path, &["--signal", &name]);
+    let formula = format!("{name} * 2");
+    let data = inspect_json(&path, &["--expr", &formula, "--expr", "time + 1"]);
+    assert_eq!(data["signals"][0]["name"], formula);
+    let (doubled, base) = (
+        &data["signals"][0]["values"],
+        &plain["signals"][0]["values"],
+    );
+    for k in [0, 100, 4095] {
+        match (doubled[k].as_f64(), base[k].as_f64()) {
+            (Some(d), Some(b)) => assert!((d - 2.0 * b).abs() < 1e-9 * b.abs().max(1.0)),
+            (d, b) => assert_eq!((d, b), (None, None)),
+        }
+    }
+    let shifted = data["signals"][1]["values"][5].as_f64().unwrap();
+    assert!((shifted - (plain["axis"][5].as_f64().unwrap() + 1.0)).abs() < 1e-9);
+    assert!(!inspect(&path, &["--expr", "time"]).status.success());
+    assert!(
+        !inspect(&path, &["--json", "--expr", "nope + 1"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn json_rejects_unknown_signal_bad_flags_and_non_hdf5() {
     let directory = tempdir().unwrap();
     let path = convert_example_measurement(directory.path());
@@ -401,4 +434,82 @@ fn solution_in_the_old_format_asks_to_solve_again() {
         String::from_utf8_lossy(&output.stderr).contains("format 1 is not supported"),
         "{output:?}"
     );
+}
+
+#[test]
+fn solution_formulas_are_evaluated_next_to_plain_signals() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("solution.json");
+    fs::write(&path, r#"{"format":2,"time":[0,1,2],"bodies":{},"characteristics":{"wheel_velocities":{"l_wc":[[1,null,3],[0,0,0],[0,0,0]]}}}"#).unwrap();
+    let x = "characteristics.wheel_velocities.l_wc.x";
+    let data = inspect_json(
+        &path,
+        &[
+            "--signal",
+            "time",
+            "--expr",
+            &format!("{x} * 1000"),
+            "--expr",
+            "gradient(time) + 1",
+        ],
+    );
+    assert_eq!(data["signals"][0]["name"], "time");
+    assert_eq!(data["signals"][1]["name"], format!("{x} * 1000"));
+    assert_eq!(
+        data["signals"][1]["values"],
+        serde_json::json!([1000.0, null, 3000.0])
+    );
+    assert_eq!(
+        data["signals"][2]["values"],
+        serde_json::json!([2.0, 2.0, 2.0])
+    );
+    for flags in [
+        &["--json", "--expr", "nope + 1"][..],
+        &["--json", "--expr", "__import__('os')"],
+        &["--expr", "time"],
+        &["--json", "--list", "--expr", "time"],
+    ] {
+        assert!(!inspect(&path, flags).status.success(), "{flags:?}");
+    }
+}
+
+#[test]
+fn drives_are_listed_and_plottable() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("solution.json");
+    fs::write(&path, r#"{"format":2,"time":[0,1],"bodies":{},"drives":{"relonomic":{"Lift":{"linear":[[0,0],[0,0],[0,5]],"angular":[[0,0],[0,0],[0,0]]}}}}"#).unwrap();
+    let name = "drives.relonomic.Lift.linear.z";
+    let data = inspect_json(&path, &["--signal", name]);
+    assert_eq!(data["signals"][0]["values"], serde_json::json!([0, 5]));
+}
+
+#[test]
+fn defined_signals_can_be_used_by_formulas_in_any_order() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("solution.json");
+    fs::write(&path, r#"{"format":2,"time":[0,1,2],"bodies":{},"characteristics":{"wheel_velocities":{"l_wc":[[1,2,3],[0,0,0],[0,0,0]]}}}"#).unwrap();
+    let x = "characteristics.wheel_velocities.l_wc.x";
+    let data = inspect_json(
+        &path,
+        &[
+            "--define",
+            "total=scaled + 1",
+            "--define",
+            &format!("scaled={x} * 10"),
+            "--expr",
+            "total",
+        ],
+    );
+    assert_eq!(
+        data["signals"][0]["values"],
+        serde_json::json!([11.0, 21.0, 31.0])
+    );
+    for flags in [
+        &["--json", "--define", "no_equals", "--expr", "time"][..],
+        &[
+            "--json", "--define", "a=b", "--define", "b=a", "--expr", "a",
+        ],
+    ] {
+        assert!(!inspect(&path, flags).status.success(), "{flags:?}");
+    }
 }
