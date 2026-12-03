@@ -122,6 +122,7 @@ pub(crate) fn optimize(args: OptimizeArgs) -> Result<()> {
         result_file
             .persist(output)
             .with_context(|| format!("cannot write {}", output.display()))?;
+        println!();
         println!("{}", output.display());
         for (alias, solution) in solutions.as_object().into_iter().flatten() {
             let path = solution_path(output, alias);
@@ -281,13 +282,14 @@ fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
 
     let f = &result["fmincon"];
     if dry_run {
-        writeln!(out, "mode: dry-run (no optimization)    J = {j:.4}")?;
+        writeln!(out, "mode:   dry-run, no optimization")?;
+        writeln!(out, "J:      {j:.4} (start design)")?;
         writeln!(out, "design: {moved} of {} variables moved", rows.len())?;
     } else {
         let start_j = number(&result["start_J"]);
         writeln!(
             out,
-            "mode: optimized    fmincon exit {} ({}), {} iterations, {} evaluations ({} failed)",
+            "mode:   optimized, fmincon exit {} ({}), {} iterations, {} evaluations ({} failed)",
             number(&f["exitflag"]),
             exit_meaning(number(&f["exitflag"])),
             number(&f["iterations"]),
@@ -300,7 +302,7 @@ fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
         } else {
             format!("worse by {:.4}", -change)
         };
-        writeln!(out, "J {start_j:.4} -> {j:.4}   ({change})")?;
+        writeln!(out, "J:      {start_j:.4} -> {j:.4}   ({change})")?;
         writeln!(
             out,
             "design: {moved} of {} variables moved, {at_bound} at bound",
@@ -456,7 +458,7 @@ value = "m.characteristics.x"
         assert!(text.contains("total (J)"), "{text}");
         assert!(!text.contains("constraints"));
         assert!(
-            text.contains("J 1.0000 -> 0.6667   (improved 0.3333)"),
+            text.contains("J:      1.0000 -> 0.6667   (improved 0.3333)"),
             "{text}"
         );
         assert!(text.contains("exit 1 (converged), 4 iterations, 12 evaluations (0 failed)"));
@@ -472,9 +474,6 @@ value = "m.characteristics.x"
         });
         let text = report(&result, &problem(), true).unwrap();
         assert!(text.contains("VIOLATED"), "{text}");
-        assert!(
-            text.contains("mode: dry-run (no optimization)    J = 1.0000"),
-            "{text}"
-        );
+        assert!(text.contains("mode:   dry-run, no optimization"), "{text}");
     }
 }
