@@ -229,84 +229,188 @@ fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     out
 }
 
+/// How many objectives the report lists before folding the rest into "N more".
+const TOP_OBJECTIVES: usize = 5;
+
+/// fmincon's exit flag in words.
+fn exit_meaning(flag: f64) -> &'static str {
+    match flag as i64 {
+        1..=5 => "converged",
+        0 => "iteration or evaluation limit",
+        -1 => "stopped by the solver",
+        -2 => "no feasible point",
+        _ => "unknown",
+    }
+}
+
 fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
     let mut out = String::new();
+    let j = number(&result["J"]);
 
+    // Design rows first: the header needs how many variables moved.
+    let (mut moved, mut at_bound) = (0, 0);
     let rows: Vec<Vec<String>> = problem
         .design
         .iter()
         .map(|d| {
+            let start = number(&result["start_design"][&d.name]);
+            let design = number(&result["design"][&d.name]);
+            let tol = 1e-6 * (d.upper - d.lower);
+            let delta = design - start;
+            moved += usize::from(delta.abs() > 1e-9);
+            let mark = if dry_run {
+                ""
+            } else if (design - d.upper).abs() <= tol {
+                "<- at upper bound"
+            } else if (design - d.lower).abs() <= tol {
+                "<- at lower bound"
+            } else {
+                ""
+            };
+            at_bound += usize::from(!mark.is_empty());
             vec![
                 d.name.clone(),
-                format!("{:.6}", number(&result["start_design"][&d.name])),
-                format!("{:.6}", number(&result["design"][&d.name])),
+                format!("{start:.6}"),
+                format!("{design:.6}"),
+                format!("{delta:+.3}"),
                 format!("[{}, {}]", d.lower, d.upper),
+                mark.to_owned(),
             ]
         })
         .collect();
-    let final_column = if dry_run { "design" } else { "optimized" };
-    writeln!(out, "design")?;
-    out += &table(&["variable", "start", final_column, "bounds"], &rows);
 
-    let rows: Vec<Vec<String>> = items(&result["objectives"])
-        .iter()
-        .map(|o| {
-            vec![
-                text(&o["name"]).to_owned(),
-                format!("{}", number(&o["weight"])),
-                format!("{:.6}", number(&o["scale"])),
-                format!("{:.6}", number(&o["start"])),
-                format!("{:.6}", number(&o["value"])),
-                format!("{:.4}", number(&o["loss"])),
-            ]
-        })
-        .collect();
-    writeln!(out, "\nobjectives (minimized)")?;
+    let f = &result["fmincon"];
+    if dry_run {
+        writeln!(out, "mode: dry-run (no optimization)    J = {j:.4}")?;
+        writeln!(out, "design: {moved} of {} variables moved", rows.len())?;
+    } else {
+        let start_j = number(&result["start_J"]);
+        writeln!(
+            out,
+            "mode: optimized    fmincon exit {} ({}), {} iterations, {} evaluations ({} failed)",
+            number(&f["exitflag"]),
+            exit_meaning(number(&f["exitflag"])),
+            number(&f["iterations"]),
+            number(&f["evaluations"]),
+            number(&f["failed_evaluations"])
+        )?;
+        let change = start_j - j;
+        let change = if change >= 0.0 {
+            format!("improved {change:.4}")
+        } else {
+            format!("worse by {:.4}", -change)
+        };
+        writeln!(out, "J {start_j:.4} -> {j:.4}   ({change})")?;
+        writeln!(
+            out,
+            "design: {moved} of {} variables moved, {at_bound} at bound",
+            rows.len()
+        )?;
+        if number(&f["failed_evaluations"]) > 0.0 {
+            writeln!(out, "last evaluation error: {}", text(&f["last_error"]))?;
+        }
+    }
+
+    writeln!(out, "\ndesign")?;
+    let final_column = if dry_run { "design" } else { "optimized" };
     out += &table(
-        &["name", "weight", "scale", "start", "value", "value/scale"],
+        &["variable", "start", final_column, "delta", "bounds", ""],
         &rows,
     );
+
+    // contribution = weight * (value/scale) / sum(weight); the contributions add up to J.
+    let objectives = items(&result["objectives"]);
+    let weights: Vec<f64> = objectives.iter().map(|o| number(&o["weight"])).collect();
+    let weight_sum: f64 = weights.iter().sum();
+    let mut order: Vec<usize> = (0..objectives.len()).collect();
+    let contribution = |k: usize| weights[k] * number(&objectives[k]["loss"]) / weight_sum;
+    let hidden = if objectives.len() > TOP_OBJECTIVES {
+        order.sort_by(|&a, &b| contribution(b).abs().total_cmp(&contribution(a).abs()));
+        order.split_off(TOP_OBJECTIVES).len()
+    } else {
+        0
+    };
+    let mut rows: Vec<Vec<String>> = order
+        .iter()
+        .map(|&k| {
+            let o = objectives[k];
+            vec![
+                text(&o["name"]).to_owned(),
+                format!("{:.1}", weights[k]),
+                format!("{:.6}", number(&o["scale"])),
+                format!("{:.4}", number(&o["start"])),
+                format!("{:.4}", number(&o["value"])),
+                format!("{:.4}", contribution(k)),
+            ]
+        })
+        .collect();
+    rows.push(vec![
+        "total (J)".to_owned(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        format!("{j:.4}"),
+    ]);
+    let value_column = if dry_run { "value" } else { "optimized" };
+    let listing = table(
+        &[
+            "name",
+            "weight",
+            "scale",
+            "start",
+            value_column,
+            "contribution",
+        ],
+        &rows,
+    );
+    let mut lines: Vec<&str> = listing.lines().collect();
+    let width = lines.iter().map(|l| l.chars().count()).max().unwrap_or(2) - 2;
+    let rule = format!("  {}", "-".repeat(width));
+    lines.insert(lines.len() - 1, &rule);
+    writeln!(out, "\nobjectives (minimized)")?;
+    for line in lines {
+        writeln!(out, "{line}")?;
+    }
+    if hidden > 0 {
+        writeln!(out, "  ... {hidden} more, in the --json result")?;
+    }
+    let weights_note = if weights.iter().all(|&w| w == 1.0) {
+        String::new()
+    } else {
+        format!(", sum(weight) = {weight_sum}")
+    };
+    writeln!(
+        out,
+        "  contribution = weight * (value/scale) / sum(weight){weights_note}"
+    )?;
 
     let constraints = items(&result["constraints"]);
     if !constraints.is_empty() {
         let rows: Vec<Vec<String>> = constraints
             .iter()
             .map(|c| {
+                let (value, limit) = (number(&c["value"]), number(&c["limit"]));
+                let margin = number(&c["margin"]);
+                let ok = c["ok"] == true;
+                let status = if !ok {
+                    "VIOLATED"
+                } else if margin < 0.1 * limit.abs() {
+                    "ok  <- near limit"
+                } else {
+                    "ok"
+                };
                 vec![
                     text(&c["name"]).to_owned(),
-                    format!("{:.6}", number(&c["value"])),
-                    text(&c["relation"]).to_owned(),
-                    format!("{:.6}", number(&c["limit"])),
-                    if c["ok"] == true { "ok" } else { "VIOLATED" }.to_owned(),
+                    format!("{value:.6}"),
+                    format!("{} {limit:.6}", text(&c["relation"])),
+                    format!("{margin:.4}"),
+                    status.to_owned(),
                 ]
             })
             .collect();
         writeln!(out, "\nconstraints")?;
-        out += &table(&["name", "value", "", "limit", "status"], &rows);
-    }
-
-    writeln!(out)?;
-    if dry_run {
-        writeln!(out, "J {:.4} (start design)", number(&result["J"]))?;
-    } else {
-        writeln!(
-            out,
-            "J {:.4} -> {:.4}",
-            number(&result["start_J"]),
-            number(&result["J"])
-        )?;
-        let f = &result["fmincon"];
-        writeln!(
-            out,
-            "fmincon exit {}, {} iterations, {} evaluations ({} failed)",
-            number(&f["exitflag"]),
-            number(&f["iterations"]),
-            number(&f["evaluations"]),
-            number(&f["failed_evaluations"])
-        )?;
-        if number(&f["failed_evaluations"]) > 0.0 {
-            writeln!(out, "last evaluation error: {}", text(&f["last_error"]))?;
-        }
+        out += &table(&["name", "value", "limit", "margin", "status"], &rows);
     }
     Ok(out)
 }
@@ -342,16 +446,21 @@ value = "m.characteristics.x"
         });
         let text = report(&result, &problem(), false).unwrap();
         assert!(
-            text.contains("A         1.000000  5.000000   [0, 10]"),
+            text.contains("A         1.000000  5.000000   +4.000  [0, 10]"),
             "{text}"
         );
         assert!(
-            text.contains("o     1       3.000000  3.000000  2.000000  0.6667"),
+            text.contains("o          1.0     3.000000  3.0000  2.0000     0.6667"),
             "{text}"
         );
+        assert!(text.contains("total (J)"), "{text}");
         assert!(!text.contains("constraints"));
-        assert!(text.contains("J 1.0000 -> 0.6667"));
-        assert!(text.contains("12 evaluations (0 failed)"));
+        assert!(
+            text.contains("J 1.0000 -> 0.6667   (improved 0.3333)"),
+            "{text}"
+        );
+        assert!(text.contains("exit 1 (converged), 4 iterations, 12 evaluations (0 failed)"));
+        assert!(!text.contains("sum(weight) ="));
     }
 
     #[test]
@@ -359,10 +468,13 @@ value = "m.characteristics.x"
         let result: Value = serde_json::json!({
             "design": {"A": 1.0}, "start_design": {"A": 1.0},
             "objectives": [], "J": 1.0,
-            "constraints": {"name": "c", "value": 2.0, "relation": "<=", "limit": 1.0, "ok": false},
+            "constraints": {"name": "c", "value": 2.0, "relation": "<=", "limit": 1.0, "margin": -1.0, "ok": false},
         });
         let text = report(&result, &problem(), true).unwrap();
         assert!(text.contains("VIOLATED"), "{text}");
-        assert!(text.contains("J 1.0000 (start design)"));
+        assert!(
+            text.contains("mode: dry-run (no optimization)    J = 1.0000"),
+            "{text}"
+        );
     }
 }
