@@ -184,6 +184,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
     const adjusted = document.querySelector<HTMLElement>("#optimize-adjusted")!;
     const sectionsRoot = document.querySelector<HTMLElement>("#optimize-sections")!;
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const dryRunButton = document.querySelector<HTMLButtonElement>("#optimize-dry-run")!;
     const stop = document.querySelector<HTMLButtonElement>("#optimize-stop")!;
     const view = document.querySelector<HTMLButtonElement>("#optimize-view")!;
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
@@ -460,8 +461,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         });
     };
 
-    form.addEventListener("submit", async (event) => {
-        event.preventDefault();
+    const run = async (dryRun: boolean) => {
         const path = clean(field("problem").value);
         if (!loaded) {
             show(path ? "The problem file could not be read" : "Choose a problem file", false);
@@ -474,7 +474,6 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             show(error instanceof Error ? error.message : String(error), false);
             return;
         }
-        const dryRun = field("dry_run").checked;
         // The result goes beside the problem file; a dry run writes none.
         const output = dryRun ? null : defaultOutput(path);
         let force = false;
@@ -490,6 +489,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         stopped = false;
         view.hidden = true;
         submit.disabled = true;
+        dryRunButton.disabled = true;
         stop.hidden = false;
         log.textContent = "";
         show(dryRun ? "Evaluating the start design…" : "Optimizing…");
@@ -526,6 +526,13 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         } finally {
             stop.hidden = true;
             submit.disabled = false;
+            dryRunButton.disabled = false;
         }
+    };
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        void run(false);
     });
+    dryRunButton.addEventListener("click", () => void run(true));
 }

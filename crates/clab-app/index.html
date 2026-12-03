@@ -276,8 +276,6 @@
                   <button type="button" data-browse="file" data-target="design" data-extensions="json">Browse…</button>
               </span>
           </label>
-          <label class="check"><input type="checkbox" name="dry_run" /> Dry run: evaluate the start design only</label>
-
 
           <label class="check"><input type="checkbox" id="optimize-adjust" /> Adjust problem parameters</label>
 
@@ -287,6 +285,7 @@
 
           <div class="path-row actions">
             <button type="submit" class="primary">Optimize</button>
+            <button type="button" id="optimize-dry-run" title="Evaluate the start design only, without optimizing">Dry run</button>
             <button type="button" id="optimize-save" hidden>Save problem…</button>
             <button type="button" id="optimize-view" hidden>View result</button>
             <button type="button" id="optimize-stop" hidden>Stop</button>
