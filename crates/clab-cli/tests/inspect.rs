@@ -474,6 +474,16 @@ fn solution_formulas_are_evaluated_next_to_plain_signals() {
 }
 
 #[test]
+fn drives_are_listed_and_plottable() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("solution.json");
+    fs::write(&path, r#"{"format":2,"time":[0,1],"bodies":{},"drives":{"relonomic":{"Lift":{"linear":[[0,0],[0,0],[0,5]],"angular":[[0,0],[0,0],[0,0]]}}}}"#).unwrap();
+    let name = "drives.relonomic.Lift.linear.z";
+    let data = inspect_json(&path, &["--signal", name]);
+    assert_eq!(data["signals"][0]["values"], serde_json::json!([0, 5]));
+}
+
+#[test]
 fn defined_signals_can_be_used_by_formulas_in_any_order() {
     let directory = tempdir().unwrap();
     let path = directory.path().join("solution.json");

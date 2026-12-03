@@ -38,6 +38,8 @@ function historyStruct = run_mks_solver(jsonFile, designDic)
 %                         mode, reaction_gradient.{force,moment}.
 %                         The reaction is the joint reaction plus the bushing force.
 %       - characteristics : Suspension characteristics.
+%       - drives.{relonomic,force_torque}.<name>.{linear,angular} : The drive
+%                         signals over time (3xn each), '~' in the model is 0.
 %
 % Example:
 %   history = run_mks_solver('input_config.json', []);
@@ -106,5 +108,5 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Post-processing
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-historyStruct = postProcess(historyStruct, bodiesStruct, jointPrim, jointSec, bushPrim, bushSec, outputStruct);
+historyStruct = postProcess(historyStruct, bodiesStruct, jointPrim, jointSec, bushPrim, bushSec, outputStruct, driveStruct);
 end

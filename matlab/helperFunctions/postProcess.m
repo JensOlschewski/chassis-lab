@@ -1,4 +1,4 @@
-function historyStruct = postProcess(historyStruct, bodiesStruct, jointPrimStruct, jointSecStruct, bushPrimStruct, bushSecStruct, outputStruct)
+function historyStruct = postProcess(historyStruct, bodiesStruct, jointPrimStruct, jointSecStruct, bushPrimStruct, bushSecStruct, outputStruct, driveStruct)
 % ##################################################################################
 % Function: postProcess
 % Description: Processes history and bodies structures to compute the kinematics
@@ -13,6 +13,7 @@ function historyStruct = postProcess(historyStruct, bodiesStruct, jointPrimStruc
 %   bodiesStruct  - Structure defining the properties of each body (e.g., name, ID, sides).
 %   bushPrimStruct     - Structure containing primary bushing data.
 %   bushSecStruct      - Structure containing additional bushing data.
+%   driveStruct  - The drives; their signals are output as drives.<kind>.<name>.
 %   outputStruct - Structure containing settings or parameters for post-processing.
 %
 % Output:
@@ -135,6 +136,7 @@ if ~outputStruct.isBodyOutput && isfield(historyStruct, 'bodies')
     historyStruct = rmfield(historyStruct, 'bodies');
 end
 
+historyStruct.drives = driveSignals(driveStruct);
 historyStruct = nameSolution(historyStruct);
 end
 
