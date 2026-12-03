@@ -174,7 +174,9 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
 ];
 
 /** `model.toml` gives `model-optimized.json` unless the user chooses another file. */
-const defaultOutput = (problem: string) => problem.replace(/\.toml$/i, "") + "-optimized.json";
+const defaultOutput = (problem: string, dryRun: boolean) => problem.replace(/\.toml$/i, "") + (dryRun ? "-dry-run.json" : "-optimized.json");
+/** The solution file Optimize writes beside a result path for one model. */
+const solutionPath = (output: string, alias: string) => output.replace(/\.json$/i, `-${alias}-solution.json`);
 
 export function setupOptimize(openInSolve: (path: string) => void, openInInspect: (path: string) => void) {
     const form = document.querySelector<HTMLFormElement>("#optimize-form")!;
@@ -474,11 +476,13 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             show(error instanceof Error ? error.message : String(error), false);
             return;
         }
-        // The result goes beside the problem file; a dry run writes none.
-        const output = dryRun ? null : defaultOutput(path);
+        // The result goes beside the problem file. A dry run keeps only the solution file for Inspect.
+        const output = defaultOutput(path, dryRun);
+        const alias = Object.keys(problem.models)[0];
+        const written = dryRun ? solutionPath(output, alias) : output;
         let force = false;
-        if (output && (await invoke<string>("path_kind", { path: output })) !== "missing") {
-            const replace = await ask(`${output} exists. Replace it?`, { title: "Result file", okLabel: "Replace", cancelLabel: "Cancel" });
+        if ((await invoke<string>("path_kind", { path: written })) !== "missing") {
+            const replace = await ask(`${written} exists. Replace it?`, { title: dryRun ? "Solution file" : "Result file", okLabel: "Replace", cancelLabel: "Cancel" });
             if (!replace) return;
             force = true;
         }
@@ -511,13 +515,10 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             };
             const { outcome } = await invoke<{ outcome: Outcome }>("run_optimize", { request, onLine });
             if (outcome.exit_code === 0) {
-                show(dryRun ? "Evaluated" : `Optimized, result in ${output}`);
-                if (output) {
-                    // Optimize wrote one solution per model beside the result; the first model is shown.
-                    const alias = Object.keys(problem.models)[0];
-                    view.onclick = () => openInInspect(output.replace(/\.json$/i, `-${alias}-solution.json`));
-                    view.hidden = false;
-                }
+                show(dryRun ? `Evaluated, solution in ${written}` : `Optimized, result in ${output}`);
+                // One solution per model is written beside the result; the first model is shown.
+                view.onclick = () => openInInspect(solutionPath(output, alias));
+                view.hidden = false;
             } else {
                 show(stopped ? "Stopped" : (errorLine(outcome.stderr) ?? `clab exited with ${outcome.exit_code}`), false);
             }
