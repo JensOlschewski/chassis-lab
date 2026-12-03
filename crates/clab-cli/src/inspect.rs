@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -101,7 +102,7 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
                 &args.define,
             );
         }
-        return inspect_solution(solution, args.json, args.view);
+        return inspect_solution(&file, solution, args.json, args.view);
     }
     if args.view.is_some() {
         bail!("--view applies to solver solutions only");
@@ -193,7 +194,13 @@ fn inspect_solution_signals(
     Ok(())
 }
 
-fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>) -> Result<()> {
+fn inspect_solution(
+    file: &Path,
+    solution: &Value,
+    json: bool,
+    view: Option<Option<PathBuf>>,
+) -> Result<()> {
+    let header = format!("source: {}\nkind: solver solution\n", file.display());
     let layout = match &view {
         Some(Some(path)) => Some(ViewLayout::load(path)?),
         _ => None,
@@ -203,7 +210,7 @@ fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>)
         let frames = (view.is_some() || solution.get("bodies").is_some())
             .then(|| clab_core::view::frames_from_solution(solution, layout.as_ref()))
             .transpose()?;
-        let summary = solution::render_summary(solution)?;
+        let summary = header + &solution::render_summary(solution)?;
         println!(
             "{}",
             json!({
@@ -216,7 +223,7 @@ fn inspect_solution(solution: &Value, json: bool, view: Option<Option<PathBuf>>)
     } else if view.is_some() {
         view_solution(solution, layout.as_ref())?;
     } else {
-        print!("{}", solution::render_summary(solution)?);
+        print!("{header}{}", solution::render_summary(solution)?);
     }
     Ok(())
 }
@@ -314,6 +321,7 @@ fn inspect_json(
                 "signals": summary.signal_count,
                 "test_metadata": (summary.source_kind == SourceKind::Measurement)
                     .then(|| file.test_info().len()),
+                "text": hdf5_summary(&file)?,
             },
             "signals": signals,
         })
@@ -392,36 +400,46 @@ fn inspect_svc_json(path: &Path, signals: bool, match_text: Option<&str>) -> Res
     Ok(())
 }
 
+/// The summary box of an HDF5 file, in the same `label: value` form as a solution's.
+fn hdf5_summary(file: &CanonicalFile) -> Result<String> {
+    let summary = file.summary();
+    let mut out = String::new();
+    writeln!(out, "source: {}", summary.source_file)?;
+    writeln!(out, "kind: {}", summary.source_kind.as_str())?;
+    writeln!(out, "signals: {}", summary.signal_count)?;
+    writeln!(out, "samples: {}", summary.sample_count)?;
+    // A simulation's axis is sample indices; only a measurement has time.
+    if summary.source_kind == SourceKind::Measurement {
+        let axis = file.read_axis()?;
+        if let (Some(first), Some(last)) = (axis.first(), axis.last()) {
+            writeln!(out, "time: {first:.4} to {last:.4}")?;
+        }
+    }
+    for (label, value) in [
+        ("test", summary.test.clone()),
+        ("subtest", summary.subtest.clone()),
+        ("setup", summary.setup.clone()),
+        ("phase", summary.phase.clone()),
+        ("offset", summary.offset_mm.map(|mm| format!("{mm} mm"))),
+    ] {
+        if let Some(value) = value {
+            writeln!(out, "{label}: {value}")?;
+        }
+    }
+    writeln!(out, "schema version: {}", summary.schema_version)?;
+    if summary.source_kind == SourceKind::Measurement {
+        writeln!(out, "test metadata: {}", file.test_info().len())?;
+    }
+    Ok(out)
+}
+
 fn inspect_hdf5(path: &Path, signals: bool, match_text: Option<&str>) -> Result<()> {
     let file = CanonicalFile::open(path)
         .with_context(|| format!("failed to inspect HDF5 '{}'", path.display()))?;
-    let summary = file.summary();
-    if let Some(warning) = summary.legacy_warning() {
+    if let Some(warning) = file.summary().legacy_warning() {
         eprintln!("warning: {warning}");
     }
-    println!("source file: {}", summary.source_file);
-    println!("schema version: {}", summary.schema_version);
-    println!("source kind: {}", summary.source_kind.as_str());
-    if let Some(test) = &summary.test {
-        println!("test: {test}");
-    }
-    if let Some(subtest) = &summary.subtest {
-        println!("subtest: {subtest}");
-    }
-    if let Some(setup) = &summary.setup {
-        println!("setup: {setup}");
-    }
-    if let Some(phase) = &summary.phase {
-        println!("phase: {phase}");
-    }
-    if let Some(offset) = summary.offset_mm {
-        println!("offset: {offset} mm");
-    }
-    println!("samples: {}", summary.sample_count);
-    println!("signals: {}", summary.signal_count);
-    if summary.source_kind == SourceKind::Measurement {
-        println!("test metadata: {}", file.test_info().len());
-    }
+    print!("{}", hdf5_summary(&file)?);
     if signals {
         let rows = match match_text {
             Some(text) => file.matching_signals(text),

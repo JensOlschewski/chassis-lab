@@ -61,7 +61,6 @@ export function setupInspect() {
   const chart = document.querySelector<HTMLElement>("#inspect-chart")!;
   const plot = document.querySelector<HTMLElement>("#inspect-plot")!;
   const footer = document.querySelector<HTMLElement>("#inspect-footer")!;
-  const info = document.querySelector<HTMLElement>("#inspect-info")!;
   const summaryText = document.querySelector<HTMLElement>("#inspect-summary")!;
   const viewRoot = document.querySelector<HTMLElement>("#inspect-view")!;
   const viewerSection = document.querySelector<HTMLDetailsElement>("#inspect-viewer-section")!;
@@ -100,25 +99,6 @@ export function setupInspect() {
   const showBody = (body: "signals" | "report" | "none") => {
     form.hidden = body !== "signals";
     reportRoot.hidden = body !== "report";
-  };
-
-  const showInfo = (summary: Summary) => {
-    const fields: [string, string | number][] = [
-      ["Source", summary.source_file],
-      ["Kind", summary.source_kind],
-      ...(summary.setup ? [["Setup", summary.setup] as [string, string]] : []),
-      ["Samples", summary.samples],
-      ["Signals", summary.signals],
-    ];
-    info.replaceChildren(
-      ...fields.flatMap(([label, value]) => {
-        const [dt, dd] = [document.createElement("dt"), document.createElement("dd")];
-        dt.textContent = label;
-        dd.textContent = String(value);
-        return [dt, dd];
-      }),
-    );
-    info.hidden = false;
   };
 
   const rows = () => [...curvesRoot.querySelectorAll<HTMLElement>(".curve")];
@@ -327,7 +307,6 @@ export function setupInspect() {
     plot.hidden = true;
     submit.disabled = true;
     addButton.disabled = true;
-    info.hidden = true;
     summaryText.hidden = true;
     drawScene(null);
     viewerSection.hidden = true;
@@ -395,7 +374,8 @@ export function setupInspect() {
         await drawScene(result.frames);
       } else {
         signals = result.signals;
-        showInfo(result.summary);
+        summaryText.textContent = result.summary.text.trim();
+        summaryText.hidden = false;
       }
       const sorted = [...signals]
         .sort((a, b) => a.name.localeCompare(b.name))
@@ -409,7 +389,7 @@ export function setupInspect() {
       compareBox.hidden = !solution;
       submit.disabled = false;
       addButton.disabled = false;
-      show(`${signals.length} signals`);
+      show("");
       return true;
     } catch (error) {
       show(String(error), false);

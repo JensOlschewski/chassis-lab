@@ -72,7 +72,10 @@ fn inspects_measurement_hdf5_and_lists_channels() {
     assert!(stdout.contains("example-measurement-knc-vertical.acd"));
     assert!(stdout.contains("schema version: 2"));
     assert!(
-        stdout.contains("source kind: measurement\ntest: knc\nsubtest: vertical\nsetup: b0e0f1r1\nsamples: 4096\nsignals: 49\ntest metadata: 5")
+        stdout.contains("kind: measurement\nsignals: 49\nsamples: 4096\n")
+            && stdout.contains(
+                "test: knc\nsubtest: vertical\nsetup: b0e0f1r1\nschema version: 2\ntest metadata: 5"
+            )
     );
     assert!(stdout.contains("SIGNAL\tCOMPONENT\tUNIT\tSOURCE"));
     assert!(stdout.contains("lfwcx"));
