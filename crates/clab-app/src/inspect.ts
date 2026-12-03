@@ -232,7 +232,7 @@ export function setupInspect() {
     ["Functions", "The following Matlab functions can be used: abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1. They run in Python (numpy) here, so edge cases can differ from MATLAB. Not available: inside, indexing like val(2:end)."],
     ["Operators", "+ - * / ^ .* ./ .^ and pi. Use .x .y .z to pick a component of a vector."],
     ["Paths", "Signals of this file by their listed name, e.g. characteristics.wheel_velocities.l_wc.z. No model alias."],
-    ["problem.toml", "Take signals from problem.toml loads the [signals] of an Optimize problem. The model aliases in front of the paths (pwt.) are removed, so use it with the solution of one model."],
+    ["problem.toml", "Take signals from problem.toml loads the [signals] of an Optimize problem. The model aliases in front of the paths (pwt.) are removed, so use it with the solution of one model. Not available for HDF5 files."],
   ];
   const defineBox = document.querySelector<HTMLInputElement>("#define-signals")!;
   const defineLabel = document.querySelector<HTMLElement>("#define-label")!;
@@ -402,6 +402,8 @@ export function setupInspect() {
         .map((signal) => ({ value: signal.name, text: labelOf(signal) }));
       choices = [{ value: AXIS, text: AXIS }, ...sorted];
       defineLabel.hidden = false;
+      // A problem's signal paths are model paths: they only fit a solver solution.
+      takeButton.hidden = !solution;
       addRow();
       updateRemoveButtons();
       compareBox.hidden = !solution;
