@@ -205,6 +205,9 @@ legend { margin-bottom: 6px; padding: 0; font-size: 0.9rem; font-weight: 500; }
 /* The form's 16px gap would add to the section margin; Optimize's sections have only the margin. */
 #inspect-signals { gap: 0; }
 #inspect-signals > .info { margin-bottom: 12px; }
+/* An empty status takes no room; the box then sits as far below the path as the Plot section sits below it (12px + the summary's 6px). */
+#inspect-status:empty { min-height: 0; margin: 0; }
+#inspect-signals { margin-top: 18px; }
 #inspect-plot-section > .actions { margin-top: 12px; }
 #inspect-plot-section [data-add] { margin: 6px 0 4px; }
 #inspect-compare { margin-top: 8px; }
