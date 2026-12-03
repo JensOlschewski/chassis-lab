@@ -70,7 +70,7 @@ fn passes_the_problem_json_and_design_to_the_solver() {
     let output = setup.run(&["problem.toml", "--design", "start.json"]);
     assert!(output.status.success(), "{}", stderr(&output));
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("J 0.7500 -> 0.5000"), "{text}");
+    assert!(text.contains("J: 0.7500 -> 0.5000"), "{text}");
     let problem: serde_json::Value =
         serde_json::from_slice(&std::fs::read(setup.path("args.json")).unwrap()).unwrap();
     assert_eq!(problem["objectives"][0]["scale"], 4.0);
