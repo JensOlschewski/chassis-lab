@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -37,7 +38,7 @@ pub(crate) struct InspectArgs {
     /// Read one signal by its listed name; repeatable. Requires --json.
     #[arg(long)]
     signal: Vec<String>,
-    /// Evaluate a formula over a solver solution's signals, e.g. `m.bodies.A.cm.position.x * 1000`;
+    /// Evaluate a formula over the signals of a solver solution or HDF5 file, e.g. `m.bodies.A.cm.position.x * 1000`;
     /// repeatable. Requires --json.
     #[arg(long)]
     expr: Vec<String>,
@@ -105,9 +106,6 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
     if args.view.is_some() {
         bail!("--view applies to solver solutions only");
     }
-    if !args.expr.is_empty() || !args.define.is_empty() {
-        bail!("--expr and --define apply to solver solutions only");
-    }
     if args.json {
         return inspect_json(
             &file,
@@ -115,10 +113,12 @@ pub(crate) fn inspect(args: InspectArgs) -> Result<()> {
             &args.signal,
             args.list || args.r#match.is_some(),
             args.r#match.as_deref(),
+            &args.expr,
+            &args.define,
         );
     }
     if !args.expr.is_empty() || !args.define.is_empty() {
-        bail!("--expr and --define apply to solver solutions only");
+        bail!("--expr and --define require --json");
     }
     if !args.signal.is_empty() {
         bail!("--signal requires --json");
@@ -272,12 +272,14 @@ fn inspect_json(
     names: &[String],
     list: bool,
     match_text: Option<&str>,
+    formulas: &[String],
+    defines: &[String],
 ) -> Result<()> {
     if !matches!(kind, Kind::Hdf5) {
         bail!("--json supports .h5 or .hdf5 files only");
     }
-    if list == !names.is_empty() {
-        bail!("--json needs exactly one of --list/--match or --signal");
+    if list == (!names.is_empty() || !formulas.is_empty()) {
+        bail!("--json needs exactly one of --list/--match or --signal/--expr");
     }
     let file = CanonicalFile::open(path)
         .with_context(|| format!("failed to inspect HDF5 '{}'", path.display()))?;
@@ -327,7 +329,37 @@ fn inspect_json(
                 }))
             })
             .collect::<Result<Vec<_>>>()?;
-        json!({ "axis": file.read_axis()?, "signals": signals })
+        let axis = file.read_axis()?;
+        let mut signals = signals;
+        if !formulas.is_empty() {
+            // Every signal a formula mentions is read; `time` is the axis unless a signal has that name.
+            let all = file
+                .signals()
+                .iter()
+                .filter(|info| {
+                    formulas
+                        .iter()
+                        .chain(defines)
+                        .any(|f| f.contains(&info.safe_name))
+                })
+                .map(|info| {
+                    let signal = file.read_signal(&info.safe_name, None, None)?;
+                    Ok((info.safe_name.clone(), json!(signal.values)))
+                })
+                .collect::<Result<BTreeMap<String, Value>>>()?;
+            let time = json!(axis);
+            let mut all: BTreeMap<&str, &Value> =
+                all.iter().map(|(k, v)| (k.as_str(), v)).collect();
+            all.entry("time").or_insert(&time);
+            let computed = crate::inspect_expr::evaluate_signals(all, formulas, defines)?;
+            signals.extend(
+                formulas
+                    .iter()
+                    .zip(computed)
+                    .map(|(name, values)| json!({"name": name, "unit": "", "values": values})),
+            );
+        }
+        json!({ "axis": axis, "signals": signals })
     };
     println!("{document}");
     Ok(())

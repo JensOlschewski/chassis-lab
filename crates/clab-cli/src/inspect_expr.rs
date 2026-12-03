@@ -33,19 +33,28 @@ pub(crate) fn evaluate(
     formulas: &[String],
     defines: &[String],
 ) -> Result<Vec<Value>> {
-    let defs = parse_defines(defines)?;
     let catalog = clab_core::solution::catalog(solution)?;
-    // Only signals a formula mentions go to Python: a full solution has thousands.
-    let signals: BTreeMap<&str, &Value> = catalog
-        .iter()
+    let signals = catalog.iter().map(|(name, s)| (name.as_str(), s.values));
+    evaluate_signals(signals.collect(), formulas, defines)
+}
+
+/// The values of each formula over `signals`, in `formulas` order.
+pub(crate) fn evaluate_signals(
+    all: BTreeMap<&str, &Value>,
+    formulas: &[String],
+    defines: &[String],
+) -> Result<Vec<Value>> {
+    let defs = parse_defines(defines)?;
+    // Only signals a formula mentions go to Python: a full file has thousands.
+    let signals: BTreeMap<&str, &Value> = all
+        .into_iter()
         .filter(|(name, _)| {
-            let used = |text: &str| text.contains(name.as_str());
+            let used = |text: &str| text.contains(name);
             formulas.iter().any(|f| used(f)) || defs.values().any(|d| used(d))
         })
-        .map(|(name, s)| (name.as_str(), s.values))
         .collect();
     if signals.is_empty() {
-        bail!("a formula needs at least one solution signal; use --list to see the names");
+        bail!("a formula needs at least one signal; use --list to see the names");
     }
     let request = json!({"formulas": formulas, "signals": signals, "defs": defs}).to_string();
     let reply: String = Python::attach(|py| -> PyResult<String> {

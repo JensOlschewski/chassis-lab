@@ -270,6 +270,36 @@ fn json_lists_signals_and_reads_values_with_axis() {
 }
 
 #[test]
+fn hdf5_formulas_are_evaluated_over_signals_and_the_axis() {
+    let directory = tempdir().unwrap();
+    let path = convert_example_measurement(directory.path());
+    let catalog = inspect_json(&path, &["--list"]);
+    let name = catalog["signals"][0]["name"].as_str().unwrap().to_owned();
+    let plain = inspect_json(&path, &["--signal", &name]);
+    let formula = format!("{name} * 2");
+    let data = inspect_json(&path, &["--expr", &formula, "--expr", "time + 1"]);
+    assert_eq!(data["signals"][0]["name"], formula);
+    let (doubled, base) = (
+        &data["signals"][0]["values"],
+        &plain["signals"][0]["values"],
+    );
+    for k in [0, 100, 4095] {
+        match (doubled[k].as_f64(), base[k].as_f64()) {
+            (Some(d), Some(b)) => assert!((d - 2.0 * b).abs() < 1e-9 * b.abs().max(1.0)),
+            (d, b) => assert_eq!((d, b), (None, None)),
+        }
+    }
+    let shifted = data["signals"][1]["values"][5].as_f64().unwrap();
+    assert!((shifted - (plain["axis"][5].as_f64().unwrap() + 1.0)).abs() < 1e-9);
+    assert!(!inspect(&path, &["--expr", "time"]).status.success());
+    assert!(
+        !inspect(&path, &["--json", "--expr", "nope + 1"])
+            .status
+            .success()
+    );
+}
+
+#[test]
 fn json_rejects_unknown_signal_bad_flags_and_non_hdf5() {
     let directory = tempdir().unwrap();
     let path = convert_example_measurement(directory.path());
