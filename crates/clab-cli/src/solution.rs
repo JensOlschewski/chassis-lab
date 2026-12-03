@@ -61,6 +61,10 @@ pub(crate) fn plot_signals(solution: &Value) -> Result<Value> {
 pub(crate) fn render_summary(solution: &Value) -> Result<String> {
     let (time, bodies) = velocities(solution)?;
     let mut out = String::new();
+    let signals = plot_signals(solution)?["signals"]
+        .as_array()
+        .map_or(0, Vec::len);
+    writeln!(out, "signals: {signals}")?;
     writeln!(out, "steps: {}", time.len())?;
     if let (Some(first), Some(last)) = (time.first(), time.last()) {
         writeln!(out, "time: {first:.4} to {last:.4}")?;
