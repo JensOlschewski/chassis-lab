@@ -281,7 +281,7 @@ fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
         .collect();
 
     let f = &result["fmincon"];
-    writeln!(out, "summary")?;
+    writeln!(out, "\nsummary")?;
     if dry_run {
         writeln!(out, "  mode: dry-run (no optimization)    J = {j:.4}")?;
         writeln!(out, "  design: {moved} of {} variables moved", rows.len())?;
