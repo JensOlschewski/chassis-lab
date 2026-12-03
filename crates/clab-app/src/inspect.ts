@@ -142,8 +142,8 @@ export function setupInspect() {
     const caption = document.createElement("span");
     caption.textContent = label;
     wrap.append(caption, input);
-    // Formulas only exist for solver solutions; `inside` needs an Optimize volume.
-    attachCompletion(input, () => [...choices.map((choice) => choice.value), ...(solution ? [...definedNames(), ...FUNCTIONS.filter((name) => name !== "inside(")] : [])], true);
+    // `inside` needs an Optimize volume.
+    attachCompletion(input, () => [...choices.map((choice) => choice.value), ...definedNames(), ...FUNCTIONS.filter((name) => name !== "inside(")], true);
     return wrap;
   }
 
@@ -401,8 +401,7 @@ export function setupInspect() {
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((signal) => ({ value: signal.name, text: labelOf(signal) }));
       choices = [{ value: AXIS, text: AXIS }, ...sorted];
-      // Formulas only exist for solver solutions.
-      defineLabel.hidden = !solution;
+      defineLabel.hidden = false;
       addRow();
       updateRemoveButtons();
       compareBox.hidden = !solution;
@@ -534,7 +533,7 @@ export function setupInspect() {
     submit.disabled = true;
     show("Plotting…");
     try {
-      // A field is a listed signal, or else a formula over a solver solution's signals.
+      // A field is a listed signal, or else a formula over the file's signals.
       const known = new Set(choices.map((choice) => choice.value));
       const used = new Set(curves.flatMap(({ x, y }) => [x, y]));
       used.delete(AXIS);
@@ -542,10 +541,11 @@ export function setupInspect() {
       if (bad) throw new Error(`Signal "${bad[0]}": needs a name (letters, digits, _) and an expression`);
       const formulas = [...used].filter((name) => !known.has(name));
       const names = [...used].filter((name) => known.has(name));
-      if (formulas.length && !solution) throw new Error(`Unknown signal "${formulas[0]}" (formulas work for solver solutions only)`);
-      const base = solution ?? (await inspect<Signals>(file.value, names));
-      // A copy: the loaded solution must not keep this plot's formulas.
-      const data = formulas.length ? { ...base, signals: [...base.signals, ...(await withFormulas(file.value, formulas))] } : base;
+      // A solution already holds its signals; an HDF5 file reads the named ones and the formulas in one call.
+      const data = solution
+        ? // A copy: the loaded solution must not keep this plot's formulas.
+          formulas.length ? { ...solution, signals: [...solution.signals, ...(await withFormulas(file.value, formulas))] } : solution
+        : await inspect<Signals>(file.value, names, undefined, formulas, definitions().map(([name, expr]) => `${name}=${expr}`));
       const compared = await comparedCurves(curves, formulas);
       plot.hidden = false;
       const pressed = document.querySelector<HTMLElement>("#inspect-tools [aria-pressed=true]");
