@@ -95,3 +95,20 @@ def test_defined_vector_signal_takes_components():
 def test_a_signal_that_uses_itself_is_rejected():
     with pytest.raises(ValueError, match="uses itself"):
         evaluate_one("a", SIGNALS, {"a": "b + 1", "b": "a + 1"})
+
+
+def test_indexing_a_defined_signal_and_a_stretch():
+    defs = {"mid": "round(numel(time)/2)", "twice": "time * 2"}
+    # a defined signal sampled at an index: one value, over the whole axis
+    assert evaluate_one("twice(mid)", SIGNALS, defs) == [2.0, 2.0, 2.0]
+    assert evaluate_one("twice(end)", SIGNALS, defs) == [4.0, 4.0, 4.0]
+    # a stretch keeps its samples and leaves the rest a gap
+    assert evaluate_one("twice(2:3)", SIGNALS, defs) == [None, 2.0, 4.0]
+    assert evaluate_one("time(1:end-1)", SIGNALS) == [0.0, 1.0, None]
+
+
+def test_an_index_outside_the_signal_is_rejected():
+    with pytest.raises(ValueError, match="outside 1..3"):
+        evaluate_one("time(4)", SIGNALS)
+    with pytest.raises(ValueError, match="cannot index"):
+        evaluate_one("time(1:2:3)", SIGNALS)

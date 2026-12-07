@@ -209,7 +209,7 @@ export function setupInspect() {
   const signalsHelp: [string, string][] = [
     ["Order", "Signals can use each other in any order"],
     ["Names", "Letters, digits and _, starting with a letter. Reserved don't use! x, y, z, xyz, end, s, pi or a function name. Use a name in an X or Y field or in another signal."],
-    ["Functions", "The following Matlab functions can be used: abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1. They run in Python (numpy) here, so edge cases can differ from MATLAB. Not available: inside, indexing like val(2:end)."],
+    ["Functions", "The following Matlab functions can be used: abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1. They run in Python (numpy) here, so edge cases can differ from MATLAB. Index a signal by sample, 1-based: val(5), val(end), val(2:end) (a stretch keeps the full axis, with gaps outside it). Not available: inside."],
     ["Operators", "+ - * / ^ .* ./ .^ and pi. Use .x .y .z to pick a component of a vector."],
     ["Paths", "Signals of this file by their listed name, e.g. characteristics.wheel_velocities.l_wc.z. No model alias."],
     ["problem.toml", "Take signals from problem.toml loads the [signals] of an Optimize problem. The model aliases in front of the paths (pwt.) are removed, so use it with the solution of one model. Not available for HDF5 files."],
