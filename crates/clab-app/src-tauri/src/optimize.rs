@@ -11,7 +11,7 @@ use std::{
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tempfile::{NamedTempFile, TempDir};
+use tempfile::NamedTempFile;
 
 use crate::worker::clean_path;
 
@@ -153,21 +153,17 @@ pub struct OptimizeRequest {
     /// The adjusted form; without it the problem file runs as it is.
     problem: Option<Problem>,
     design: Option<PathBuf>,
-    /// The result file; a dry run writes its result to a scratch file instead and
-    /// keeps only the solution files, named after this path.
+    /// The result file; the solution files are named after it.
     output: Option<PathBuf>,
     force: bool,
     dry_run: bool,
 }
 
-/// The files `clab optimize` is given. Temporary ones are deleted on drop.
+/// The files `clab optimize` is given. A temporary one is deleted on drop.
 pub struct Prepared {
     problem: PathBuf,
     output: PathBuf,
     _problem_file: Option<NamedTempFile>,
-    scratch: Option<TempDir>,
-    /// A dry run's result path: its solution files are copied out of the scratch directory.
-    keep: Option<PathBuf>,
 }
 
 impl OptimizeRequest {
@@ -201,26 +197,11 @@ impl OptimizeRequest {
                 temp
             }
         };
-        let (scratch, output) = match (&self.output, self.dry_run) {
-            (Some(output), false) => (None, clean_path(output)),
-            (None, false) => return Err("Choose a result file".into()),
-            (_, true) => {
-                let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
-                let output = dir.path().join("result.json");
-                (Some(dir), output)
-            }
-        };
-        let keep = self
-            .output
-            .as_deref()
-            .filter(|_| self.dry_run)
-            .map(clean_path);
+        let output = clean_path(self.output.as_deref().ok_or("Choose a result file")?);
         Ok(Prepared {
             problem,
             output,
             _problem_file: problem_file,
-            scratch,
-            keep,
         })
     }
 
@@ -240,7 +221,7 @@ impl OptimizeRequest {
             args.push("--dry-run".into());
         }
         args.extend(["--json".into(), (&prepared.output).into()]);
-        if self.force && prepared.scratch.is_none() {
+        if self.force {
             args.push("--force".into());
         }
         args
@@ -248,28 +229,6 @@ impl OptimizeRequest {
 }
 
 impl Prepared {
-    /// Copies a dry run's `result-<alias>-solution.json` files beside the requested
-    /// result path as `<stem>-<alias>-solution.json`, before the scratch directory goes.
-    pub fn keep_solutions(&self) -> Result<(), String> {
-        let (Some(scratch), Some(keep)) = (&self.scratch, &self.keep) else {
-            return Ok(());
-        };
-        let stem = keep.file_stem().unwrap_or_default().to_string_lossy();
-        let entries = std::fs::read_dir(scratch.path()).map_err(|error| error.to_string())?;
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if let Some(alias) = name
-                .strip_prefix("result-")
-                .and_then(|n| n.strip_suffix("-solution.json"))
-            {
-                let target = keep.with_file_name(format!("{stem}-{alias}-solution.json"));
-                std::fs::copy(entry.path(), &target)
-                    .map_err(|error| format!("{}: {error}", target.display()))?;
-            }
-        }
-        Ok(())
-    }
-
     pub fn result(&self) -> Result<Value, String> {
         let text = std::fs::read_to_string(&self.output)
             .map_err(|error| format!("{}: {error}", self.output.display()))?;
@@ -387,26 +346,14 @@ mod tests {
     }
 
     #[test]
-    fn a_dry_run_writes_to_a_scratch_file() {
+    fn a_dry_run_writes_the_result_beside_the_problem() {
         let request = request(None, true);
         let prepared = request.prepare().unwrap();
         let args = request.args(&prepared);
         assert!(args.contains(&"--dry-run".into()));
-        assert!(!args.contains(&"--force".into()));
-        assert_ne!(Some(&prepared.output), request.output.as_ref());
+        assert!(args.contains(&"--force".into()));
+        assert_eq!(Some(&prepared.output), request.output.as_ref());
         std::fs::write(&prepared.output, r#"{"J": 1}"#).unwrap();
         assert_eq!(prepared.result().unwrap()["J"], 1);
-    }
-
-    #[test]
-    fn a_dry_run_keeps_only_the_solution_files() {
-        let request = request(None, true);
-        let prepared = request.prepare().unwrap();
-        let scratch = prepared.output.parent().unwrap();
-        std::fs::write(scratch.join("result-pwt-solution.json"), "{}").unwrap();
-        prepared.keep_solutions().unwrap();
-        let out = request.output.as_ref().unwrap();
-        assert!(out.with_file_name("out-pwt-solution.json").is_file());
-        assert!(!out.exists());
     }
 }
