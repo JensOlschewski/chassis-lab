@@ -283,10 +283,9 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 #solve-sections summary::before, #optimize-sections summary::before, #inspect-signals > details > summary::before, #plot-signals > summary::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform 0.1s; }
 #solve-sections details[open] > summary::before, #optimize-sections details[open] > summary::before, #inspect-signals > details[open] > summary::before, #plot-signals[open] > summary::before { transform: rotate(90deg); }
 .actions { align-items: center; }
-/* A group's controls share one height, the select's native sizing included. */
+/* Buttons of one group sit 8px apart like Solve's row; groups are 16px apart like .option-row. */
+.actions:has(.button-group) { gap: 16px; }
 .button-group { display: flex; align-items: stretch; gap: 8px; }
-.button-group > button, .button-group > select { box-sizing: border-box; height: 2.5rem; padding-top: 0; padding-bottom: 0; }
-.view-group { margin-left: auto; }
 .button-group[hidden] { display: none; }
 #optimize-adjusted[hidden] { display: none; }
 #optimize-sections .grid td:last-child { width: 1%; white-space: nowrap; text-align: center; }
