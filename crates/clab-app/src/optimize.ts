@@ -519,8 +519,11 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         // The result and one solution per model go beside the problem file, a dry run too.
         const output = defaultOutput(path, dryRun);
         let force = false;
-        if ((await invoke<string>("path_kind", { path: output })) !== "missing") {
-            const replace = await ask(`${output} exists. Replace it?`, { title: "Result file", okLabel: "Replace", cancelLabel: "Cancel" });
+        // clab refuses to replace any of these, so ask once about all that exist.
+        const files = [output, ...Object.keys(problem.models).map((name) => solutionPath(output, name))];
+        const existing = (await Promise.all(files.map(async (file) => ((await invoke<string>("path_kind", { path: file })) !== "missing" ? [file] : [])))).flat();
+        if (existing.length > 0) {
+            const replace = await ask(`${existing.join("\n")}\n\nexist${existing.length > 1 ? "" : "s"}. Replace ${existing.length > 1 ? "them" : "it"}?`, { title: "Result files", okLabel: "Replace", cancelLabel: "Cancel" });
             if (!replace) return;
             force = true;
         }
