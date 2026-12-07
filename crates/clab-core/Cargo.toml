@@ -5,11 +5,12 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0"
+indexmap = { version = "2", features = ["serde"] }
 hdf5 = { package = "hdf5-metno", version = "0.13", features = ["static"] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0"
-toml = "0.9"
+toml = { version = "0.9", features = ["preserve_order"] }
 
 [dev-dependencies]
 tempfile = "3.20"

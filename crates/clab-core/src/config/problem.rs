@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::expr::{self, Expr, is_identifier, is_reserved};
+use indexmap::IndexMap;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,15 +20,15 @@ struct Raw {
     models: BTreeMap<String, PathBuf>,
     #[serde(default)]
     optimizer: RawOptimizer,
-    design: BTreeMap<String, [f64; 2]>,
+    design: IndexMap<String, [f64; 2]>,
     #[serde(default)]
     volumes: BTreeMap<String, PathBuf>,
     #[serde(default)]
     signals: BTreeMap<String, String>,
     #[serde(default)]
-    objectives: BTreeMap<String, RawObjective>,
+    objectives: IndexMap<String, RawObjective>,
     #[serde(default)]
-    constraints: BTreeMap<String, String>,
+    constraints: IndexMap<String, String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
