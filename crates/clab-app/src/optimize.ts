@@ -178,7 +178,46 @@ const defaultOutput = (problem: string, dryRun: boolean) => problem.replace(/\.t
 /** The solution file Optimize writes beside a result path for one model. */
 const solutionPath = (output: string, alias: string) => output.replace(/\.json$/i, `-${alias}-solution.json`);
 
-export function setupOptimize(openInSolve: (path: string) => void, openInInspect: (path: string) => void) {
+const identifiers = (text: string) => text.match(/(?<![\w.])[A-Za-z_]\w*/g) ?? [];
+const aliasesIn = (text: string, aliases: string[]) => aliases.filter((alias) => new RegExp(`(?<![\\w.])${alias}\\.`).test(text));
+
+/** The model the objectives lean on most: a signal counts through the signals it uses. */
+function mainModel(problem: Problem): string {
+    const aliases = Object.keys(problem.models);
+    const counts = new Map(aliases.map((alias) => [alias, 0]));
+    const visit = (text: string, seen: Set<string>) => {
+        for (const alias of aliasesIn(text, aliases)) counts.set(alias, counts.get(alias)! + 1);
+        for (const name of identifiers(text)) {
+            if (name in problem.signals && !seen.has(name)) visit(problem.signals[name], new Set(seen).add(name));
+        }
+    };
+    for (const objective of Object.values(problem.objectives)) visit(objective.value, new Set());
+    return aliases.reduce((best, alias) => (counts.get(alias)! > counts.get(best)! ? alias : best), aliases[0]);
+}
+
+/**
+ * The `[signals]` Inspect can plot from one model's solution: only that model's alias (dropped
+ * from the paths), no `inside` (no volume there), and only signals whose own signals qualify.
+ */
+function signalsOf(problem: Problem, alias: string): [string, string][] {
+    const others = Object.keys(problem.models).filter((name) => name !== alias);
+    const ok = new Map<string, boolean>();
+    const check = (name: string, seen: Set<string>): boolean => {
+        if (ok.has(name)) return ok.get(name)!;
+        if (seen.has(name)) return false;
+        const text = problem.signals[name];
+        const fine =
+            aliasesIn(text, others).length === 0 &&
+            !/\binside\s*\(/.test(text) &&
+            identifiers(text).every((id) => !(id in problem.signals) || check(id, new Set(seen).add(name)));
+        ok.set(name, fine);
+        return fine;
+    };
+    const bare = (text: string) => text.replace(new RegExp(`(?<![\\w.])${alias}\\.`, "g"), "");
+    return Object.keys(problem.signals).filter((name) => check(name, new Set())).map((name) => [name, bare(problem.signals[name])]);
+}
+
+export function setupOptimize(openInSolve: (path: string) => void, openInInspect: (path: string, signals: [string, string][]) => void) {
     const form = document.querySelector<HTMLFormElement>("#optimize-form")!;
     const status = document.querySelector<HTMLElement>("#optimize-status")!;
     const log = document.querySelector<HTMLElement>("#optimize-log")!;
@@ -189,6 +228,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
     const dryRunButton = document.querySelector<HTMLButtonElement>("#optimize-dry-run")!;
     const stop = document.querySelector<HTMLButtonElement>("#optimize-stop")!;
     const view = document.querySelector<HTMLButtonElement>("#optimize-view")!;
+    const viewModel = document.querySelector<HTMLSelectElement>("#optimize-view-model")!;
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 
     /** Suggestions: model results and design variables follow the models. */
@@ -476,13 +516,11 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             show(error instanceof Error ? error.message : String(error), false);
             return;
         }
-        // The result goes beside the problem file. A dry run keeps only the solution file for Inspect.
+        // The result and one solution per model go beside the problem file, a dry run too.
         const output = defaultOutput(path, dryRun);
-        const alias = Object.keys(problem.models)[0];
-        const written = dryRun ? solutionPath(output, alias) : output;
         let force = false;
-        if ((await invoke<string>("path_kind", { path: written })) !== "missing") {
-            const replace = await ask(`${written} exists. Replace it?`, { title: dryRun ? "Solution file" : "Result file", okLabel: "Replace", cancelLabel: "Cancel" });
+        if ((await invoke<string>("path_kind", { path: output })) !== "missing") {
+            const replace = await ask(`${output} exists. Replace it?`, { title: "Result file", okLabel: "Replace", cancelLabel: "Cancel" });
             if (!replace) return;
             force = true;
         }
@@ -492,6 +530,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
 
         stopped = false;
         view.hidden = true;
+        viewModel.hidden = true;
         submit.disabled = true;
         dryRunButton.disabled = true;
         stop.hidden = false;
@@ -515,9 +554,13 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             };
             const { outcome } = await invoke<{ outcome: Outcome }>("run_optimize", { request, onLine });
             if (outcome.exit_code === 0) {
-                show(dryRun ? `Evaluated, solution in ${written}` : `Optimized, result in ${output}`);
-                // One solution per model is written beside the result; the first model is shown.
-                view.onclick = () => openInInspect(solutionPath(output, alias));
+                show(dryRun ? `Evaluated, result in ${output}` : `Optimized, result in ${output}`);
+                // One solution per model is written beside the result; the dropdown picks the one to view.
+                const aliases = Object.keys(problem.models);
+                viewModel.replaceChildren(...aliases.map((name) => new Option(name, name)));
+                viewModel.value = mainModel(problem);
+                viewModel.hidden = aliases.length < 2;
+                view.onclick = () => openInInspect(solutionPath(output, viewModel.value), signalsOf(problem, viewModel.value));
                 view.hidden = false;
             } else {
                 show(stopped ? "Stopped" : (errorLine(outcome.stderr) ?? `clab exited with ${outcome.exit_code}`), false);

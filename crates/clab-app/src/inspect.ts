@@ -554,9 +554,15 @@ export function setupInspect() {
       if (same(file.value) === same(path)) await open();
     },
     /** Shows a report folder (or signals file) from elsewhere in the app; the pane must be visible. */
-    async show(path: string, test?: string): Promise<void> {
+    async show(path: string, test?: string, signals: [string, string][] = []): Promise<void> {
       file.value = path;
-      await open(test);
+      const kind = await open(test);
+      // Own signals to start with, e.g. an Optimize problem's [signals] for this model.
+      if (kind !== "signals" || signals.length === 0) return;
+      for (const [name, expr] of signals) addSignalRow(name, expr);
+      defineBox.checked = true;
+      signalsRoot.hidden = false;
+      signalsRoot.open = true;
     },
   };
 }
