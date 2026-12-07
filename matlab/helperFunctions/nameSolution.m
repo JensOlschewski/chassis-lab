@@ -1,8 +1,9 @@
-function solution = nameSolution(history)
+function solution = nameSolution(history, bodiesStruct)
 % Builds solution format 2 from the post-processed history: bodies and joints
 % are addressed by the names of the model JSON, 6-row blocks are split into
 % linear/angular and force/moment. Ground is not a body entry. Everything stacked by position in the
-% solver (v_hat, fpi, dfpi, ...) is dropped from the top level.
+% solver (v_hat, fpi, dfpi, ...) is dropped from the top level. Points carry the names of
+% the model JSON (RM), not the solver's (rm3).
 
 solution = struct();
 solution.format = 2;
@@ -21,9 +22,10 @@ for body = history.bodies(:)'
     entry.velocity = splitVelocity(body.cm.velocity);
     entry.cm.position = body.cm.position;
     entry.points = struct();
+    labels = bodiesStruct([bodiesStruct.bodyID] == body.bodyID).labels;
     for pointName = fieldnames(body.points)'
         point = body.points.(pointName{1});
-        entry.points.(pointName{1}) = struct('position', point.position, ...
+        entry.points.(labels.(pointName{1})) = struct('position', point.position, ...
             'velocity', splitVelocity(point.velocity));
     end
     solution.bodies.(name) = entry;
@@ -38,7 +40,7 @@ for group = {'primary', 'secondary'}
             data = joint.(side{1});
             sideEntry = struct();
             sideEntry.body = bodyNames{bodyIDs == data.bodyID};
-            sideEntry.point = data.name;
+            sideEntry.point = pointLabel(bodiesStruct, data.bodyID, data.name);
             sideEntry.position = data.position;
             sideEntry.velocity = splitVelocity(data.velocity);
             sideEntry.reaction = splitReaction(data.reactions);
@@ -56,6 +58,14 @@ if isfield(history, 'characteristics')
 end
 if isfield(history, 'drives')
     solution.drives = history.drives;
+end
+end
+
+% The model's name of a solver point; ground points keep the solver's.
+function name = pointLabel(bodiesStruct, bodyID, name)
+labels = bodiesStruct([bodiesStruct.bodyID] == bodyID).labels;
+if bodyID ~= 0 && isfield(labels, name)
+    name = labels.(name);
 end
 end
 
