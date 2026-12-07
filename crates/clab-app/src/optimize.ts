@@ -229,6 +229,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
     const stop = document.querySelector<HTMLButtonElement>("#optimize-stop")!;
     const view = document.querySelector<HTMLButtonElement>("#optimize-view")!;
     const viewModel = document.querySelector<HTMLSelectElement>("#optimize-view-model")!;
+    const viewGroup = document.querySelector<HTMLElement>("#optimize-view-group")!;
     const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 
     /** Suggestions: model results and design variables follow the models. */
@@ -532,8 +533,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
         if (!design && !(await confirmMidpoint(problem))) return;
 
         stopped = false;
-        view.hidden = true;
-        viewModel.hidden = true;
+        viewGroup.hidden = true;
         submit.disabled = true;
         dryRunButton.disabled = true;
         stop.hidden = false;
@@ -564,7 +564,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
                 viewModel.value = mainModel(problem);
                 viewModel.hidden = aliases.length < 2;
                 view.onclick = () => openInInspect(solutionPath(output, viewModel.value), signalsOf(problem, viewModel.value));
-                view.hidden = false;
+                viewGroup.hidden = false;
             } else {
                 show(stopped ? "Stopped" : (errorLine(outcome.stderr) ?? `clab exited with ${outcome.exit_code}`), false);
             }
