@@ -1,0 +1,139 @@
+{
+  "objectives": [
+    {
+      "name": "toe_grad_owt_design",
+      "weight": 1,
+      "scale": 0.006076963280934098,
+      "start": -0.006076963280934098,
+      "value": -0.006076963280934098,
+      "loss": -1
+    },
+    {
+      "name": "camber_grad_owt_design",
+      "weight": 1,
+      "scale": 0.03939601198196492,
+      "start": -0.03939601198196492,
+      "value": -0.03939601198196492,
+      "loss": -1
+    },
+    {
+      "name": "epsilon_ast_design",
+      "weight": 1,
+      "scale": 28.41134702797688,
+      "start": -28.41134702797688,
+      "value": -28.41134702797688,
+      "loss": -1
+    },
+    {
+      "name": "epsilon_design",
+      "weight": 1,
+      "scale": 10.80774690349216,
+      "start": -10.80774690349216,
+      "value": -10.80774690349216,
+      "loss": -1
+    }
+  ],
+  "J": -1,
+  "c": [-0.8077469034921609,-4.192253096507839,-8.41134702797688,-1.5886529720231195,-0.0010769632809340985,-0.003923036719065902,-0.010603988018035082,-0.009396011981964922,-25.574778962917097],
+  "constraints": [
+    {
+      "name": "min_epsilon",
+      "relation": ">=",
+      "value": 10.80774690349216,
+      "limit": 10,
+      "margin": 0.8077469034921609,
+      "ok": true
+    },
+    {
+      "name": "max_epsilon",
+      "relation": "<=",
+      "value": 10.80774690349216,
+      "limit": 15,
+      "margin": 4.192253096507839,
+      "ok": true
+    },
+    {
+      "name": "min_epsilon_ast",
+      "relation": ">=",
+      "value": 28.41134702797688,
+      "limit": 20,
+      "margin": 8.41134702797688,
+      "ok": true
+    },
+    {
+      "name": "max_epsilon_ast",
+      "relation": "<=",
+      "value": 28.41134702797688,
+      "limit": 30,
+      "margin": 1.5886529720231195,
+      "ok": true
+    },
+    {
+      "name": "min_toe_grad",
+      "relation": ">=",
+      "value": 0.006076963280934098,
+      "limit": 0.005,
+      "margin": 0.0010769632809340985,
+      "ok": true
+    },
+    {
+      "name": "max_toe_grad",
+      "relation": "<=",
+      "value": 0.006076963280934098,
+      "limit": 0.01,
+      "margin": 0.003923036719065902,
+      "ok": true
+    },
+    {
+      "name": "min_camber_grad",
+      "relation": ">=",
+      "value": -0.03939601198196492,
+      "limit": -0.05,
+      "margin": 0.010603988018035082,
+      "ok": true
+    },
+    {
+      "name": "max_camber_grad",
+      "relation": "<=",
+      "value": -0.03939601198196492,
+      "limit": -0.03,
+      "margin": 0.009396011981964922,
+      "ok": true
+    },
+    {
+      "name": "inside_rl",
+      "relation": ">=",
+      "value": 25.574778962917097,
+      "limit": 0,
+      "margin": 25.574778962917097,
+      "ok": true
+    }
+  ],
+  "start_J": -1,
+  "design": {
+    "HP_L_X": 3945.2,
+    "HP_L_Y": -539.68,
+    "HP_L_Z": 436.38,
+    "HP_RL_X": 4276.4,
+    "HP_RL_Y": -598.85,
+    "HP_RL_Z": 296.38,
+    "HP_U_X": 4700,
+    "HP_U_Y": -568.02,
+    "HP_U_Z": 555,
+    "HP_SC_X": 4523.84,
+    "HP_SC_Z": 531.14
+  },
+  "start_design": {
+    "HP_L_X": 3945.2,
+    "HP_L_Y": -539.68,
+    "HP_L_Z": 436.38,
+    "HP_RL_X": 4276.4,
+    "HP_RL_Y": -598.85,
+    "HP_RL_Z": 296.38,
+    "HP_U_X": 4700,
+    "HP_U_Y": -568.02,
+    "HP_U_Z": 555,
+    "HP_SC_X": 4523.84,
+    "HP_SC_Z": 531.14
+  }
+}

@@ -1,0 +1,70 @@
+[models]
+pwt = "2-model-pwt.json"
+owt = "2-model-owt.json"
+
+[design]
+HP_L_X  = [3900, 4000]
+HP_L_Y  = [-550, -450]
+HP_L_Z  = [400, 450]
+HP_RL_X = [4100, 4400]
+HP_RL_Y = [-700, -500]
+HP_RL_Z = [200, 350]
+HP_U_X  = [4650, 4750]
+HP_U_Y  = [-600, -520]
+HP_U_Z  = [530, 600]
+HP_SC_X = [4450, 4550]
+HP_SC_Z = [500, 600]
+
+[signals]
+# Radhub
+z_pwt      = "pwt.bodies.B3_Wheel.points.RM.position.z"
+z_owt      = "owt.bodies.B3_Wheel.points.RM.position.z"
+
+# Spur- und Sturzgradienten (s.a. https://www.mathworks.com/help/matlab/ref/gradient.html)
+toe_grad_owt    = "gradient(owt.characteristics.toecamber.l_toe)   ./ gradient(z_owt)"
+camber_grad_owt = "gradient(owt.characteristics.toecamber.l_camber) ./ gradient(z_owt)"
+
+# Geschwindigkeit des Radmittelpunkts (für Schrägfederungs- und Bremsstützwinkel)
+v_wc       = "pwt.characteristics.wheel_velocities.l_wc"
+
+# Abstandsvektor von Radmitte zu Radaufstandspunkt
+r_wcwp     = "pwt.characteristics.wheel_points.l_wp - pwt.characteristics.wheel_points.l_wc"
+
+# Berechnung der projizierten Geschwindigkeit des Radaufstandspunkts
+omega_wca  = "pwt.bodies.B2_Wheelcarrier.velocity.angular"
+v_wp_proj  = "cross(omega_wca, r_wcwp) + v_wc"
+epsilon     = "rad2deg(atan(v_wc.x ./ v_wc.z))"           # Schrägfederungswinkel
+epsilon_ast = "rad2deg(atan(v_wp_proj.x ./ v_wp_proj.z))" # Bremsstützwinkel
+
+# Index zur bestimmung der Konstruktionslage (Signalmitte bei Sinusbewegung)
+mid_idx    = "round(numel(z_pwt)/2)"
+
+[objectives.toe_grad_owt_design]
+value = "-toe_grad_owt(mid_idx)"
+
+[objectives.camber_grad_owt_design]
+value = "camber_grad_owt(mid_idx)"
+
+[objectives.epsilon_ast_design]
+value = "-epsilon_ast(mid_idx)"
+
+[objectives.epsilon_design]
+value = "-epsilon(mid_idx)"
+
+[optimizer]
+max_iterations = 100
+max_evaluations = 200
+
+[volumes]
+rl_volume = "../mlta-example/rl-volume.hmascii"
+
+[constraints]
+min_epsilon     = "epsilon(mid_idx) >= 10"
+max_epsilon     = "epsilon(mid_idx) <= 15"
+min_epsilon_ast = "epsilon_ast(mid_idx) >= 20"
+max_epsilon_ast = "epsilon_ast(mid_idx) <= 30"
+min_toe_grad    = "toe_grad_owt(mid_idx) >= 0.005"
+max_toe_grad    = "toe_grad_owt(mid_idx) <= 0.01"
+min_camber_grad = "camber_grad_owt(mid_idx) >= -0.05"
+max_camber_grad = "camber_grad_owt(mid_idx) <= -0.03"
+inside_rl       = "inside(rl_volume, pwt.bodies.B1_Link.points.RL.position(mid_idx)) >= 0"
