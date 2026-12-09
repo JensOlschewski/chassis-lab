@@ -1,3 +1,5 @@
+// Ltex:language=de-DE
+
 #set document(title: "ChassisLab – Beispielaufgabe")
 #set page(paper: "a4", margin: 2cm, numbering: "1")
 #set text(lang: "de", size: 10.5pt)
@@ -116,41 +118,63 @@ Exportiere beide wieder als PNG (`1c-toe.png`, `1c-camber.png`).
 
 = Aufgabe 2: Optimierung der MLTA Kinematik
 
-Was soll in dieser Aufgaben gemacht werden?
+Ausgehend von der bestehenden MLTA-Kinematik soll ein neues Kinematikkonzept
+entwickelt werden. Die Optimierung wird über eine Problemfile (`problem.toml`),
+das Modelle, Designvariablen, Signale, Zielfunktionen und Nebenbedingungen
+enthält, definiert.
 
-Es soll ausgehend von der bestehenden MLTA-Kinematik ein neues Kinematik konzept
-entwickelt werden.
+Folgende Optimierungsproblem ist gegeben:
 
-Dabei sollen folgende Randbedigungen eingehalten werden:
+#underline[*Designvariablen und Bauraum (Constraints)*]
 
-=== Contraints
+#table(
+  columns: (auto, auto, auto, auto, 1fr),
+  align: (left, center, center, center, left),
+  table.header[*Hardpoint*][*X [mm]*][*Y [mm]*][*Z [mm]*][*Randbedingung*],
+  [L], [3900 … 4000], [−520 … −470], [400 … 450], [Bauraumquader],
+  [U], [4650 … 4750], [−600 … −520], [530 … 600], [Bauraumquader],
+  [RL ],
+  [4100 … 4400],
+  [−700 … −500],
+  [200 … 350],
+  [Grobe Box, zusätzlich Volumen `rl-volume.hmascii`],
 
-- L-Lagerpunkt lb ub Volumen vorgeben
-- RL bestehendes Volumen nutzen
-- U lb ub Volumen vorgeben
+  [SC], [4450 … 4550], [fix], [500 … 600], [nur X und Z variabel],
+)
 
-=== Ojectives
 
-- Spurgradient
-- Sturzgradient
-- Schrägfederungswinkel
-- Bremsstützwinkel
+#underline[*Zielgrößen (Objectives)*]
 
-=== Designvariablen
-- U Lagerpunkte
-- SC, da sich Spur und Sturzgradienten ändern
-- RL
-- L
+#table(
+  columns: (auto, auto, auto, 1fr),
+  align: (left, center, center, left),
+  table.header[*Größe*][*Min*][*Max*][*Auswertung*],
+  [Spurgradient (deg/mm) ],
+  [0.005],
+  [0.01],
+  [Steigung Spur über Radhub, Konstruktionslage],
 
+  [Sturzgradient (deg/mm) ],
+  [-0.05],
+  [-0.03],
+  [Steigung Sturz über Radhub, Konstruktionslage],
+
+  [Schrägfederungswinkel], [10°], [15°], [Konstruktionslage, PWT],
+  [Bremsstützwinkel], [20°], [30°], [Konstruktionslage, PWT],
+)
 
 == 2a) Auswertung des Ist-Designs
 
-Was ist der aktuelle Stand, dazu soll erstmal Problem file definieren Dazu wird
-im ersten schritt definiert welche Modelle mit in die optimierung einfließen
-sollen. Da hier Spur und Sturzkinematik aber auch Schrägederungfswinkel ujnd
-Bremsstützwinkel betrachtet werden sollen, müssen sowohl gleichseiter wie
-wechselseitiger Radhub in die Optimierung einbezogen werden. Dazu können die
-beiden Modelle aus Aufgabe 1a und 1b entsprechend definiert werden:
+Zuerst wird das Problemfile aufgebaut und das Ist-Design per `Dry Run`
+ausgewertet (nur Startdesign, keine Optimierung).
+
+Lade dazu das Problemfile in der App oder passe es manuell an.
+
+=== 1. Modelle
+
+Spur, Sturz, Schrägfederungs- und Bremsstützwinkel erfordern gleich- und
+wechselseitigen Radhub. Beide Modelle aus Aufgabe 1a/1b werden wie folgt im
+Problemfile definiert:
 
 ```toml
 [models]
@@ -158,81 +182,226 @@ pwt = "model-pwt.json"
 owt = "model-owt.json"
 ```
 
-In der App
+In der App wie folgt:
 
-Bild
-// /Users/jens/projects/chassis-lab/examples/exercises/model-definition-2a.png
+#figure(image("assets/2a-model-definition.png", width: 80%))
 
-In beiden Modellen müssen die entsprechenden Hardpoints als Designvariablen
-definiert sein. Es dabei immer die in Fahrtrichtung linke Fahrzeugseite
-definmiert die rechte wird entspreechend gespiegelt.
+=== 2. Hardpoints als Designvariablen
+
+In #underline[*beiden*] Modellen müssen die zu optimierenden Hardpoints durch
+Variablen ersetzt werden (App: `Model Details`, anschließend speichern). Es wird
+nur die in Fahrtrichtung linke Seite definiert, die rechte wird gespiegelt.
 
 ```json
-    "Hardpoints": {
-        "U": ["HP_U_X", "HP_U_Y", "HP_U_Z"],
-        "L": ["HP_L_X", "HP_L_Y", "HP_L_Z"],
-        "RU": [4297.39, -644.54, 578.95],
-        "RUi": [4297.39, -606.67, 578.95],
-        "RUo": [4297.39, -682.41, 578.95],
-        "RL": ["HP_RL_X", "HP_RL_Y", "HP_RL_Z"],
-        "SL": [4307.1, -488.57, 338.14],
-        "SU": [4312.84, -488.64, 524.19],
-        "BU": [4243.57, -552.47, 930.07],
-        "BL": [4236.64, -560.85, 825.33],
-        "DL": [4210.0, -593.0, 420.0],
-        "DU": [4245.0, -551.39, 957.6],
-        "SC": ["HP_SC_X", "HP_SC_Y", "HP_SC_Z"],
-        "QT": [4523.84, -575.0, 531.14],
-        "RM": [4283.01, -735.91, 476.96],
-        "RA": [4283.01, -739.1, 190.98],
-        "RN": [4282.61, -835.9, 478.08],
-        "P": [4283.01, -739.1, 150]
-    },
+"Hardpoints": {
+    "U":  ["HP_U_X", "HP_U_Y", "HP_U_Z"],
+    "L":  ["HP_L_X", "HP_L_Y", "HP_L_Z"],
+    "RL": ["HP_RL_X", "HP_RL_Y", "HP_RL_Z"],
+    "SC": ["HP_SC_X", 0.0, "HP_SC_Z"],
+    ...
+}
 ```
+In der App entsprechend:
 
-In der App müssen die Modelfiles unter `Model Details` angepasst werden.
-entspprechend angepasst und gespeichert werden.
+#figure(image("assets/2a-model-adjustment.png", width: 80%))
 
-// /Users/jens/projects/chassis-lab/examples/exercises/model-adjustments-2a.png
+#underline[Wichtig nach Anpassungen muss das Modelfile gespeichert werden, sonst
+  werden die Änderungen nicht übernommen]
 
-Design varialen müssen ebenfalls in dem Problemfile definiert werden. Die
-unteren und oberen Grenzen erzeugen somit einen Volumenquader in dem sich der
-Hardpoint bewegen darf.
+=== 3. Grenzen der Designvariablen
 
-Für den Hardpoint L ergibt ergeben entsprechend dem vorgeben Volumen von oben
-Die Greznen von RL können relativ groß gewählt werden, da sich durch die
-spezielle Volumenbedingung die in in einem späteren Schritt definiert wird
-eingeschränkt wird. Die Grenzen für den Hardpoint U sollen selbständig anhand
-des definiereten Volumens festgelegt werden.
-
-Die Position des Schubmittelpunktes SC richtet sich ebenfalls nach den gegeben
-Randbedingungen.
+Die Grenzen spannen je Hardpoint einen Quader auf, in dem sich dieser bewegen
+darf. Sie ergeben sich aus den Angaben von oben:
 
 
 ```toml
 [design]
-HP_L_X = [3900, 4000]
-HP_L_Y = [-530, -480]
-HP_L_Z = [400, 450]
-HP_RL_X = [4256.4, 4296.4]
-HP_RL_Y = [-618.85, -578.85]
-HP_RL_Z = [276.38, 316.38]
-HP_U_X = [lb_x, ub_x]
-HP_U_Y = [lb_y, ub_y]
-HP_U_Z = [lb_z, ub_z]
-HP_SC_X = [3800, 3980]
-HP_SC_Z = [400, 450]
+HP_L_X  = [3900, 4000]
+HP_L_Y  = [-520, -470]
+HP_L_Z  = [400, 450]
+HP_RL_X = [4100, 4400]
+HP_RL_Y = [-700, -500]
+HP_RL_Z = [200, 350]
+HP_U_X  = [4650, 4750]
+HP_U_Y  = [-600, -520]
+HP_U_Z  = [530, 600]
+HP_SC_X = [4450, 4550]
+HP_SC_Z = [500, 600]
+```
+In der App entsprechend:
+
+#figure(image("assets/2a-design-variables.png", width: 80%))
+
+=== 4. Signale
+
+Signale sind selbst definierte Größen die aus den Modellergebnissen berechnet
+werden. Die Hilfe (?) liefert eine Übersicht der verfügbaren mathematischen
+Funktionen um signale zu definieren. Die funktionen sind dabei entsprechend den
+Matlab funktionen definiert, so dass die Matlab-Hilfe hier weiterhilft #link(
+  "https://de.mathworks.com/help/matlab",
+).
+
+Als Radhub dient die Z-Position des Radmittelpunkts `rm3`(Die Gradienten sind
+die Steigung von Spur bzw. Sturz über dem Radhub, ausgewertet in
+Konstruktionslage. Schrägfederungs- und Bremsstützwinkel folgen aus der
+Radträgerbewegung.
+
+```toml
+[signals]
+# Radhub
+z_pwt      = "pwt.bodies.B3_Wheel.points.rm3.position.z"
+z_owt      = "owt.bodies.B3_Wheel.points.rm3.position.z"
+
+# Spur- und Sturzgradienten (s.a. https://www.mathworks.com/help/matlab/ref/gradient.html)
+toe_grad_owt    = "gradient(owt.characteristics.toecamber.l_toe)   ./ gradient(z_owt)"
+camber_grad_owt = "gradient(owt.characteristics.toecamber.l_camber) ./ gradient(z_owt)"
+
+# Geschwindigkeit des Radmittelpunkts (für Schrägfederungs- und Bremsstützwinkel)
+v_wc       = "pwt.characteristics.wheel_velocities.l_wc"
+
+# Abstandsvektor von Radmitte zu Radaufstandspunkt
+r_wcwp     = "pwt.characteristics.wheel_points.l_wp - pwt.characteristics.wheel_points.l_wc"
+
+# Berechnung der projizierten Geschwindigkeit des Radaufstandspunkts
+omega_wca  = "pwt.bodies.B2_Wheelcarrier.velocity.angular"
+v_wp_proj  = "cross(omega_wca, r_wcwp) + v_wc"
+
+epsilon     = "rad2deg(atan(v_wc.x ./ v_wc.z))"           # Schrägfederungswinkel
+epsilon_ast = "rad2deg(atan(v_wp_proj.x ./ v_wp_proj.z))" # Bremsstützwinkel
+
+# Index zur bestimmung der Konstruktionslage (Signalmitte bei Sinusbewegung)
+mid_idx    = "round(numel(z_pwt)/2)"
 ```
 
-Hier noch signals beschreiben
-Objectives
 
-Dann Dry-Run
+In der App entsprechend:
 
-Und Constraints
+#figure(image("assets/2a-signals.png", width: 80%))
+
+=== 5. Objectives
+
+Objectives werden minimiert (fmincon). Zum Maximieren entsprechend negativen
+Wert. Ist ein Wert im Startdesign ca. 0, muss `scale` gesetzt werden, da
+ansonsten Gefahr von nulldivision.
 
 
-Anschließend kann ein `Dry Run` durchgeführt werden.
+```toml
+[objectives.toe_grad_owt_design]
+value = "-toe_grad_owt(mid_idx)"
 
-, um die aktuellen Spur- und Sturzgradienten zu
+[objectives.camber_grad_owt_design]
+value = "camber_grad_owt(mid_idx)"
+
+[objectives.epsilon_ast_design]
+value = "-epsilon_ast(mid_idx)"
+
+[objectives.epsilon_design]
+value = "-epsilon(mid_idx)"
+```
+
+
+
+=== 6. Dry Run
+
+Starte den `Dry Run` am Ist-Design:
+
+#figure(image("assets/2a-dry-run.png", width: 40%))
+
+oder per Kommandozeile:
+
+```bash
+clab optimize problem.toml --design design.toml --dry-run
+```
+
+
+Die Ergebnisse werden modellweise unter View Result angezeigt:
+
+#figure(image("assets/2a-view-results.png", width: 40%))
+
+Dort können die Signale aus dem Problemfile wiederverwendet oder neue definiert
+werden.
+
+Die Eingangsbewegung ist ein Sinus. Die Geschwindigkeit in z-Richtung ist v_z =
+dot(z). An den Maxima und Minima von z gilt v_z = 0. Dadurch werden die
+Gleichungen für die Winkel und die Gradienten singulär:
+
+$
+  epsilon = arctan(v_(w c,x) / v_(w c,z)) quad quad epsilon^* = arctan(v_(w p,x) / v_(w p,z))
+$
+
+Aus dem Signal und der Schrittweite ergibt sich:
+
+- omega t = pi / 2 → t = 7,5 "s" → Sample 76
+- omega t = 3 pi / 2 → t = 22,5 "s" → Sample 226
+
+Gültiger Bereich: Samples 77…225 → epsilon(77:225)
+
+Der Radhub wird ebenfalls als relativer Radhub dargestellt, daraus folgt:
+
+#figure(image("assets/2a-inspect.png", width: 80%))
+
+== 2b) Optimierung des Designs
+
+Ziel: Spur- Sturzwinkelgradienten und Schrägfederung- und Bremsstützwinkel
+maximieren inerhalb der festgelegten Grenzen aus der Aufgabenstellung.
+
+=== 1. Definition der Constraints
+
+Die oben definierten Grenzen werden als Constraints eingetragen.
+
+Der RL-Punkt muss in der Konstruktionslage im Bauraum (`rl-volume`) liegen. RL
+und Volumen sind radträgerfest. Daher genügt die Prüfung in der
+Konstruktionslage (`mid_idx`).
+
+`inside(...)` liefert die Tiefe in mm unter der Volumenoberfläche (positiv =
+innen). Wird eine Zeitreihe übergeben, liefert `inside` den kleinsten Wert über
+alle Zeitschritte.
+
+```toml
+[volumes]
+rl_volume = "../mlta-example/rl-volume.hmascii"
+
+[constraints]
+min_epsilon     = "epsilon(mid_idx) >= 10"
+max_epsilon     = "epsilon(mid_idx) <= 15"
+min_epsilon_ast = "epsilon_ast(mid_idx) >= 20"
+max_epsilon_ast = "epsilon_ast(mid_idx) <= 30"
+min_toe_grad    = "toe_grad_owt(mid_idx) >= 0.005"
+max_toe_grad    = "toe_grad_owt(mid_idx) <= 0.01"
+min_camber_grad = "camber_grad_owt(mid_idx) >= -0.05"
+max_camber_grad = "camber_grad_owt(mid_idx) <= -0.03"
+inside_rl       = "inside(rl_volume, pwt.bodies.B1_Link.points.RL.position(mid_idx)) >= 0"
+```
+
+
+=== 2. Ergebnisse des Ist-Designs
+
+Führe nochmals die Auswertung des Ist-Design durch (Dry-Run) um zu prüfen ob
+alle Werte innerhalb der Constraints liegen.
+
+#table(
+  columns: (auto, auto, auto, auto),
+  table.header[*Constraint*][*Ist*][*Grenze*][*Status*],
+  [Spurgradient], [0,0061], [0,005 … 0,01], [erfüllt],
+  [Sturzgradient], [−0,0394], [−0,05 … −0,03], [erfüllt],
+  [Schrägfederungswinkel $epsilon$], [10,8°], [10° … 15°], [erfüllt, knapp],
+  [Bremsstützwinkel $epsilon^*$], [28,4°], [20° … 30°], [erfüllt],
+  [Bauraum RL], [+25,6 mm], [≥ 0 mm], [erfüllt],
+)
+
+Das Ist-Design erfüllt alle Constraints. Keine Grenze ist aktiv. Der
+Schrägfederungswinkel liegt nahe an der unteren Grenze.
+
+=== 3. Optimierung
+
+Starte die Optimierung ab dem Ist-Design:
+
+```bash
+clab optimize problem.toml --design 2-design.json --json
+```
+
+Oder in der App über Optimize
+
+Werte anschließend das Optimierte Design aus und vergleiche es mit dem
+Ist-Design.
 
