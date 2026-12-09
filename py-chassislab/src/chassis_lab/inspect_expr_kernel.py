@@ -54,8 +54,9 @@ _FUNCTIONS = {
 }
 
 
-# MATLAB indexing, 1-based and inclusive: `v(i)` is one sample, `v(a:b)` a stretch.
-# A stretch keeps the full length with a gap outside it, so it still fits the time axis.
+# MATLAB indexing, 1-based and inclusive: `v(i)` is one sample, `v(a:b)` a
+# stretch. A stretch keeps the full length with a gap outside it, so it still
+# fits the time axis.
 def _sample(v, i):
     v, k = np.asarray(v), float(i)
     if k != int(k) or not 1 <= k <= v.shape[-1]:
@@ -135,11 +136,14 @@ def _split_top(text: str, sep: str) -> list[str]:
 
 
 def _indexing(text: str, names: dict) -> str:
-    """Rewrites `name(i)` and `name(a:b)` of a known name into `_sample`/`_stretch` calls.
+    """Rewrites `name(i)` and `name(a:b)` of a known name.
+
+    They become `_sample` and `_stretch` calls.
 
     `end` inside the parentheses is the name's length.
     """
-    pattern = re.compile(r"(?<![\w.])(" + "|".join(map(re.escape, names)) + r")\(")
+    alternatives = "|".join(map(re.escape, names))
+    pattern = re.compile(rf"(?<![\w.])({alternatives})\(")
     while match := pattern.search(text) if names else None:
         depth, i = 1, match.end()
         while i < len(text) and depth:
@@ -153,7 +157,8 @@ def _indexing(text: str, names: dict) -> str:
         if len(parts) > 2 or not all(part.strip() for part in parts):
             raise ValueError(f"cannot index `{name}({inner})`")
         call = "_sample" if len(parts) == 1 else "_stretch"
-        text = f"{text[: match.start()]}{call}({name},{','.join(parts)}){text[i:]}"
+        args = ",".join(parts)
+        text = f"{text[: match.start()]}{call}({name},{args}){text[i:]}"
     return text
 
 
@@ -190,9 +195,11 @@ def _compute(
         text = text.replace(matlab, python)
     # Bare names: a signal such as `time`, or a defined signal.
     for name in [*signals, *defs]:
-        if "." in name or not re.search(
-            rf"(?<![\w.]){re.escape(name)}(?![\w.])", text
-        ) or name in _FUNCTIONS:
+        if (
+            "." in name
+            or not re.search(rf"(?<![\w.]){re.escape(name)}(?![\w.])", text)
+            or name in _FUNCTIONS
+        ):
             continue
         if name in signals:
             names[name] = np.asarray(signals[name], dtype=np.float64)
