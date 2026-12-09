@@ -30,6 +30,7 @@ function historyStruct = run_mks_solver(jsonFile, designDic)
 %       - bodies.<name>.velocity.{linear,angular}         : Body velocity (3xn each).
 %       - bodies.<name>.cm.position                       : Center of mass (3xn).
 %       - bodies.<name>.points.<point>.{position,velocity.{linear,angular}}
+%                         <point> is the name in the model JSON (RM), not the solver's (rm3).
 %       - joints.<name> : type, group ('primary' or 'secondary'), bushing
 %                         (true when an active bushing sits on the joint), and
 %                         the sides i and j with body, point, position,

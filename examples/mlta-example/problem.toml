@@ -3,11 +3,16 @@ pwt = "model-with-param.json"
 
 [design]
 HP_L_X = [3935.2, 3955.2]
-HP_L_Z = [426.38, 446.38]
 HP_L_Y = [-549.68, -529.68]
+HP_L_Z = [426.38, 446.38]
 HP_RL_X = [4256.4, 4296.4]
 HP_RL_Y = [-618.85, -578.85]
 HP_RL_Z = [276.38, 316.38]
+HP_U_X = [3935.2, 3955.2]
+HP_U_Y = [-549.68, -529.68]
+HP_U_Z = [426.38, 446.38]
+HP_SC_X = [3935.2, 3955.2]
+HP_SC_Z = [426.38, 446.38]
 
 [signals]
 v_wc = "pwt.characteristics.wheel_velocities.l_wc"

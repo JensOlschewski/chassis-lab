@@ -277,11 +277,16 @@ pre.info { display: block; font-family: var(--mono, ui-monospace, monospace); wh
 .grid input:disabled { color: var(--muted); opacity: 1; background: transparent; }
 .grid-scroll { overflow-x: auto; }
 #solve-sections details, #optimize-sections details, #inspect-signals > details, #plot-signals { margin-bottom: 8px; }
-#solve-sections summary, #optimize-sections summary, #inspect-signals > details > summary, #plot-signals > summary { cursor: pointer; margin: 6px 0; list-style: none; }
+/* width: fit-content so only the arrow and title toggle, not the empty space beside them. */
+#solve-sections summary, #optimize-sections summary, #inspect-signals > details > summary, #plot-signals > summary { cursor: pointer; margin: 6px 0; list-style: none; width: fit-content; }
 #solve-sections summary::-webkit-details-marker, #optimize-sections summary::-webkit-details-marker, #inspect-signals > details > summary::-webkit-details-marker, #plot-signals > summary::-webkit-details-marker { display: none; }
 #solve-sections summary::before, #optimize-sections summary::before, #inspect-signals > details > summary::before, #plot-signals > summary::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--muted); transition: transform 0.1s; }
 #solve-sections details[open] > summary::before, #optimize-sections details[open] > summary::before, #inspect-signals > details[open] > summary::before, #plot-signals[open] > summary::before { transform: rotate(90deg); }
 .actions { align-items: center; }
+/* Buttons of one group sit 8px apart like Solve's row; groups are 16px apart like .option-row. */
+.actions:has(.button-group) { gap: 16px; }
+.button-group { display: flex; align-items: stretch; gap: 8px; }
+.button-group[hidden] { display: none; }
 #optimize-adjusted[hidden] { display: none; }
 #optimize-sections .grid td:last-child { width: 1%; white-space: nowrap; text-align: center; }
 #optimize-sections .grid td:last-child button { padding: 2px 8px; }

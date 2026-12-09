@@ -230,6 +230,18 @@ fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     out
 }
 
+/// Rows without the columns at `skip`.
+fn drop_columns(rows: Vec<Vec<String>>, skip: &[usize]) -> Vec<Vec<String>> {
+    rows.into_iter()
+        .map(|row| {
+            (row.into_iter().enumerate())
+                .filter(|(i, _)| !skip.contains(i))
+                .map(|(_, cell)| cell)
+                .collect()
+        })
+        .collect()
+}
+
 /// How many objectives the report lists before folding the rest into "N more".
 const TOP_OBJECTIVES: usize = 5;
 
@@ -259,9 +271,7 @@ fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
             let tol = 1e-6 * (d.upper - d.lower);
             let delta = design - start;
             moved += usize::from(delta.abs() > 1e-9);
-            let mark = if dry_run {
-                ""
-            } else if (design - d.upper).abs() <= tol {
+            let mark = if (design - d.upper).abs() <= tol {
                 "<- at upper bound"
             } else if (design - d.lower).abs() <= tol {
                 "<- at lower bound"
@@ -283,8 +293,16 @@ fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
     let f = &result["fmincon"];
     writeln!(out, "\nsummary")?;
     if dry_run {
-        writeln!(out, "  mode: dry-run (no optimization)    J = {j:.4}")?;
-        writeln!(out, "  design: {moved} of {} variables moved", rows.len())?;
+        writeln!(
+            out,
+            "  mode: dry-run, start design evaluated, no optimization"
+        )?;
+        writeln!(out, "  J: {j:.4}   (start design)")?;
+        writeln!(
+            out,
+            "  design: {} variables, {at_bound} at bound",
+            rows.len()
+        )?;
     } else {
         let start_j = number(&result["start_J"]);
         writeln!(
@@ -314,11 +332,18 @@ fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
     }
 
     writeln!(out, "\ndesign")?;
-    let final_column = if dry_run { "design" } else { "optimized" };
-    out += &table(
-        &["variable", "start", final_column, "delta", "bounds", ""],
-        &rows,
-    );
+    // A dry run has no optimized design: no design and delta columns.
+    out += &if dry_run {
+        table(
+            &["variable", "start", "bounds", ""],
+            &drop_columns(rows, &[2, 3]),
+        )
+    } else {
+        table(
+            &["variable", "start", "optimized", "delta", "bounds", ""],
+            &rows,
+        )
+    };
 
     // contribution = weight * (value/scale) / sum(weight); the contributions add up to J.
     let objectives = items(&result["objectives"]);
@@ -354,18 +379,25 @@ fn report(result: &Value, problem: &Problem, dry_run: bool) -> Result<String> {
         String::new(),
         format!("{j:.4}"),
     ]);
-    let value_column = if dry_run { "value" } else { "optimized" };
-    let listing = table(
-        &[
-            "name",
-            "weight",
-            "scale",
-            "start",
-            value_column,
-            "contribution",
-        ],
-        &rows,
-    );
+    // A dry run's value is the start value: no value column.
+    let listing = if dry_run {
+        table(
+            &["name", "weight", "scale", "start", "contribution"],
+            &drop_columns(rows, &[4]),
+        )
+    } else {
+        table(
+            &[
+                "name",
+                "weight",
+                "scale",
+                "start",
+                "optimized",
+                "contribution",
+            ],
+            &rows,
+        )
+    };
     let mut lines: Vec<&str> = listing.lines().collect();
     let width = lines.iter().map(|l| l.chars().count()).max().unwrap_or(2) - 2;
     let rule = format!("  {}", "-".repeat(width));
@@ -475,8 +507,10 @@ value = "m.characteristics.x"
         let text = report(&result, &problem(), true).unwrap();
         assert!(text.contains("VIOLATED"), "{text}");
         assert!(
-            text.contains("mode: dry-run (no optimization)    J = 1.0000"),
+            text.contains("mode: dry-run, start design evaluated, no optimization"),
             "{text}"
         );
+        assert!(text.contains("J: 1.0000   (start design)"), "{text}");
+        assert!(!text.contains("delta"), "{text}");
     }
 }

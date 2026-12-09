@@ -119,9 +119,6 @@ async fn run_optimize(
     let result = (outcome.exit_code == Some(0))
         .then(|| prepared.result())
         .transpose()?;
-    if outcome.exit_code == Some(0) {
-        prepared.keep_solutions()?;
-    }
     Ok(Optimized { outcome, result })
 }
 

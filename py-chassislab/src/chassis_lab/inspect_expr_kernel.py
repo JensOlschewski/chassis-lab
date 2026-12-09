@@ -52,6 +52,31 @@ _FUNCTIONS = {
     "vecnorm": lambda v: np.linalg.norm(v, axis=0),
     "interp1": lambda x, v, q: np.interp(q, x, v, left=np.nan, right=np.nan),
 }
+
+
+# MATLAB indexing, 1-based and inclusive: `v(i)` is one sample, `v(a:b)` a
+# stretch. A stretch keeps the full length with a gap outside it, so it still
+# fits the time axis.
+def _sample(v, i):
+    v, k = np.asarray(v), float(i)
+    if k != int(k) or not 1 <= k <= v.shape[-1]:
+        raise ValueError(f"index {i:g} is outside 1..{v.shape[-1]}")
+    return v[..., int(k) - 1]
+
+
+def _stretch(v, a, b):
+    v = np.asarray(v)
+    _sample(v, a), _sample(v, b)
+    out = np.full(v.shape, np.nan)
+    out[..., int(a) - 1 : int(b)] = v[..., int(a) - 1 : int(b)]
+    return out
+
+
+_FUNCTIONS |= {
+    "_sample": _sample,
+    "_stretch": _stretch,
+    "_len": lambda v: float(np.shape(v)[-1]),
+}
 _COMPONENTS = {"x": 0, "y": 1, "z": 2}
 _CONSTANTS = {"pi": np.pi}
 
@@ -99,6 +124,44 @@ def _walk(node: ast.AST, names: dict[str, np.ndarray]):
     raise ValueError("unsupported syntax")
 
 
+def _split_top(text: str, sep: str) -> list[str]:
+    """`text` split at `sep` outside parentheses."""
+    parts, depth, start = [], 0, 0
+    for i, char in enumerate(text):
+        depth += (char == "(") - (char == ")")
+        if char == sep and depth == 0:
+            parts.append(text[start:i])
+            start = i + 1
+    return [*parts, text[start:]]
+
+
+def _indexing(text: str, names: dict) -> str:
+    """Rewrites `name(i)` and `name(a:b)` of a known name.
+
+    They become `_sample` and `_stretch` calls.
+
+    `end` inside the parentheses is the name's length.
+    """
+    alternatives = "|".join(map(re.escape, names))
+    pattern = re.compile(rf"(?<![\w.])({alternatives})\(")
+    while match := pattern.search(text) if names else None:
+        depth, i = 1, match.end()
+        while i < len(text) and depth:
+            depth += (text[i] == "(") - (text[i] == ")")
+            i += 1
+        if depth:
+            raise ValueError("unbalanced parentheses")
+        name, inner = match[1], _indexing(text[match.end() : i - 1], names)
+        inner = re.sub(r"(?<![\w.])end(?![\w.])", f"_len({name})", inner)
+        parts = _split_top(inner, ":")
+        if len(parts) > 2 or not all(part.strip() for part in parts):
+            raise ValueError(f"cannot index `{name}({inner})`")
+        call = "_sample" if len(parts) == 1 else "_stretch"
+        args = ",".join(parts)
+        text = f"{text[: match.start()]}{call}({name},{args}){text[i:]}"
+    return text
+
+
 def _compute(
     formula: str,
     signals: dict[str, list],
@@ -132,8 +195,10 @@ def _compute(
         text = text.replace(matlab, python)
     # Bare names: a signal such as `time`, or a defined signal.
     for name in [*signals, *defs]:
-        if "." in name or not re.search(
-            rf"(?<![\w.]){re.escape(name)}(?![\w.(])", text
+        if (
+            "." in name
+            or not re.search(rf"(?<![\w.]){re.escape(name)}(?![\w.])", text)
+            or name in _FUNCTIONS
         ):
             continue
         if name in signals:
@@ -143,7 +208,7 @@ def _compute(
         else:
             names[name] = _compute(defs[name], signals, defs, stack + (name,))
     try:
-        tree = ast.parse(text.strip(), mode="eval")
+        tree = ast.parse(_indexing(text, names).strip(), mode="eval")
     except SyntaxError as error:
         raise ValueError(f"cannot parse `{formula}`") from error
     with np.errstate(all="ignore"):

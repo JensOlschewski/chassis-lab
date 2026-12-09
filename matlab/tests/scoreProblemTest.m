@@ -39,4 +39,12 @@ values.lhs = [5; 1];
 r = scoreProblem(problem, values, reference);
 assert(~r.constraints(1).ok && ~r.constraints(2).ok && r.c(1) > 0 && r.c(2) > 0);
 
+% within fmincon's tolerance still counts as met, beyond it does not
+values.lhs = [4 + 1e-8; 2 - 1e-8];
+r = scoreProblem(problem, values, reference);
+assert(r.constraints(1).ok && r.constraints(2).ok);
+values.lhs = [4 + 1e-4; 2 - 1e-4];
+r = scoreProblem(problem, values, reference);
+assert(~r.constraints(1).ok && ~r.constraints(2).ok);
+
 disp('scoreProblemTest passed');

@@ -137,7 +137,7 @@ if ~outputStruct.isBodyOutput && isfield(historyStruct, 'bodies')
 end
 
 historyStruct.drives = driveSignals(driveStruct);
-historyStruct = nameSolution(historyStruct);
+historyStruct = nameSolution(historyStruct, bodiesStruct);
 end
 
 

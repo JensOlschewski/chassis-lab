@@ -35,9 +35,9 @@ setupOptimize(
     showPane("solve");
     void openModel(path);
   },
-  (path) => {
+  (path, signals) => {
     showPane("inspect");
-    void inspect.show(path);
+    void inspect.show(path, undefined, signals);
   },
 );
 setupConvert();

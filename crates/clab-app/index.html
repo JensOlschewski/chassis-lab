@@ -269,7 +269,7 @@
 
           <label class="check"><input type="checkbox" id="optimize-start" /> Start from a design file</label>
           <label id="optimize-design" hidden>
-              Start design <span class="optional">design or result file</span>
+              Design file
               <span class="path-row">
                   <input name="design" placeholder="design.json" />
                   <button type="button" data-browse="file" data-target="design" data-extensions="json">Browse…</button>
@@ -283,11 +283,16 @@
           </fieldset>
 
           <div class="path-row actions">
-            <button type="submit" class="primary">Optimize</button>
-            <button type="button" id="optimize-dry-run" title="Evaluate the start design only, without optimizing">Dry run</button>
-            <button type="button" id="optimize-save" hidden>Save problem…</button>
-            <button type="button" id="optimize-view" hidden>View result</button>
-            <button type="button" id="optimize-stop" hidden>Stop</button>
+            <div class="button-group">
+              <button type="submit" class="primary">Optimize</button>
+              <button type="button" id="optimize-dry-run" title="Evaluate the start design only, without optimizing">Dry run</button>
+              <button type="button" id="optimize-save" hidden>Save problem…</button>
+              <button type="button" id="optimize-stop" hidden>Stop</button>
+            </div>
+            <div class="button-group" id="optimize-view-group" hidden>
+              <button type="button" id="optimize-view">View result</button>
+              <select id="optimize-view-model" aria-label="Model to view" hidden></select>
+            </div>
           </div>
         </form>
 

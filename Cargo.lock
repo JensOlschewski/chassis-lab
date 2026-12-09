@@ -716,6 +716,7 @@ version = "0.11.1"
 dependencies = [
  "anyhow",
  "hdf5-metno",
+ "indexmap 2.14.2",
  "serde",
  "serde_json",
  "tempfile",
