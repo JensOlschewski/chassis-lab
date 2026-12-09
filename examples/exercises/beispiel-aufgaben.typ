@@ -34,15 +34,15 @@ clab solve examples/mlta-example/model.json \
   table.header[*Plot*][*x-Achse*][*y-Achse*],
   [Spur (Toe)],
   [`characteristics.toecamber.l_toe`],
-  [`bodies.B3_Wheel.points.rm3.position.z`],
+  [`bodies.B3_Wheel.points.RM.position.z`],
 
   [Sturz (Camber)],
   [`characteristics.toecamber.l_camber`],
-  [`bodies.B3_Wheel.points.rm3.position.z`],
+  [`bodies.B3_Wheel.points.RM.position.z`],
 )
 
 #block(inset: (left: 1em))[
-  Hinweis: Radhub am Radmittelpunkt (Z-Position des Radmittelpunkts `rm3`).
+  Hinweis: Radhub am Radmittelpunkt (Z-Position des Radmittelpunkts `RM`).
 ]
 
 Exportiere beide Plots als *PNG* und die Plotdaten als *CSV* (Export-Button am
@@ -241,7 +241,7 @@ Matlab funktionen definiert, so dass die Matlab-Hilfe hier weiterhilft #link(
   "https://de.mathworks.com/help/matlab",
 ).
 
-Als Radhub dient die Z-Position des Radmittelpunkts `rm3`(Die Gradienten sind
+Als Radhub dient die Z-Position des Radmittelpunkts `RM`(Die Gradienten sind
 die Steigung von Spur bzw. Sturz über dem Radhub, ausgewertet in
 Konstruktionslage. Schrägfederungs- und Bremsstützwinkel folgen aus der
 Radträgerbewegung.
@@ -249,8 +249,8 @@ Radträgerbewegung.
 ```toml
 [signals]
 # Radhub
-z_pwt      = "pwt.bodies.B3_Wheel.points.rm3.position.z"
-z_owt      = "owt.bodies.B3_Wheel.points.rm3.position.z"
+z_pwt      = "pwt.bodies.B3_Wheel.points.RM.position.z"
+z_owt      = "owt.bodies.B3_Wheel.points.RM.position.z"
 
 # Spur- und Sturzgradienten (s.a. https://www.mathworks.com/help/matlab/ref/gradient.html)
 toe_grad_owt    = "gradient(owt.characteristics.toecamber.l_toe)   ./ gradient(z_owt)"
