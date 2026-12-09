@@ -29,6 +29,8 @@ result.objectives = vertcat(objectives{:});
 result.J = sum(weights .* losses) / sum(weights);
 
 m = numel(problem.constraints);
+% fmincon's default ConstraintTolerance: it accepts a result this close to a limit.
+constraintTolerance = 1e-6;
 constraints = cell(m, 1);
 result.c = zeros(m, 1);
 for k = 1:m
@@ -40,7 +42,7 @@ for k = 1:m
     end
     result.c(k) = -margin;
     constraints{k} = struct('name', c.name, 'relation', c.relation, 'value', values.lhs(k), ...
-        'limit', values.rhs(k), 'margin', margin, 'ok', margin >= 0);
+        'limit', values.rhs(k), 'margin', margin, 'ok', margin >= -constraintTolerance);
 end
 result.constraints = vertcat(constraints{:});
 end
