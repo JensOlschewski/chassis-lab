@@ -208,12 +208,12 @@ export function setupInspect() {
   // Named formulas, as in Optimize's Signals table; an axis field can use a name.
   const showSignalsHelp = setupHelp(document.querySelector<HTMLDialogElement>("#inspect-help")!);
   const signalsHelp: [string, string][] = [
-    ["Order", "Signals can use each other in any order"],
-    ["Names", "Letters, digits and _, starting with a letter. Reserved don't use! x, y, z, xyz, end, s, pi or a function name. Use a name in an X or Y field or in another signal."],
-    ["Functions", "The following Matlab functions can be used: abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1. They run in Python (numpy) here, so edge cases can differ from MATLAB. Index a signal by sample, 1-based: val(5), val(end), val(2:end) (a stretch keeps the full axis, with gaps outside it). Not available: inside."],
-    ["Operators", "+ - * / ^ .* ./ .^ and pi. Use .x .y .z to pick a component of a vector."],
-    ["Paths", "Signals of this file by their listed name, e.g. characteristics.wheel_velocities.l_wc.z. No model alias."],
-    ["problem.toml", "Take signals from problem.toml loads the [signals] of an Optimize problem. The model aliases in front of the paths (pwt.) are removed, so use it with the solution of one model. Not available for HDF5 files."],
+    ["Signals", "A signal is a named value you calculate from the signals of the open file. Define it once, then pick it in the X and Y fields like any listed signal. Formulas use MATLAB syntax. Signals can use each other, in any order."],
+    ["Names", "Letters, digits and _, starting with a letter. Do not use x, y, z, xyz, end, s, pi or a function name."],
+    ["Operators", "+ - * / ^ .* ./ .^ and pi. Pick a vector component with .x, .y or .z."],
+    ["Functions", "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
+    ["Index", "Use MATLAB like indexing: value(5), value(end), value(2:end)"],
+    ["problem.toml", "The button loads the [signals] of problem file"],
   ];
   const defineBox = document.querySelector<HTMLInputElement>("#define-signals")!;
   const defineLabel = document.querySelector<HTMLElement>("#define-label")!;
@@ -235,7 +235,7 @@ export function setupInspect() {
   signalsActions.append(signalsAdd, takeButton);
   signalsRoot.append(scroll, signalsActions);
   // The same header as Optimize's sections.
-  signalsRoot.querySelector("summary")!.append(helpMark("Signals", () => showSignalsHelp("Signals", "A named value computed from this file's signals. Use it by name in the X and Y fields.", signalsHelp)));
+  signalsRoot.querySelector("summary")!.append(helpMark("Signals", () => showSignalsHelp("Signals", "Your own signals, computed from this file.", signalsHelp)));
   new MutationObserver(() => {
     signalsAdd.textContent = `+ Add ${signalsBody.rows.length ? "another " : ""}signal`;
   }).observe(signalsBody, { childList: true });
