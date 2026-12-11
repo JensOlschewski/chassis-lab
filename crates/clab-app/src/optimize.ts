@@ -72,13 +72,13 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
     {
         kind: "models",
         title: "Model files",
-        subtitle: "The model files which are used during the optimization",
+        subtitle: "Model files the optimization evaluates",
         help: [
-            ["Alias", "The short name optimization expressions use to reach the model, e.g. pwt.characteristics.wheel_velocities.l_wc"],
-            ["Details", "Model details opens the model in Solve, where its design variables can be inspected and modified. After change model needs to be saved and loaded again in Model files."],
+            ["Name", "The name expressions use to refer to the model, e.g. pwt.characteristics.wheel_velocities.l_wc"],
+            ["Details", "Details opens the model in Solve to inspect and change its design variables. After a change, save the model and load it again here."],
         ],
         columns: [
-            { name: "name", title: "Alias", kind: "text" },
+            { name: "name", title: "Name", kind: "text" },
             { name: "path", title: "Path", kind: "expression" },
         ],
     },
@@ -90,7 +90,7 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
             ["File", "A HyperMesh ASCII tet mesh (.hmascii) in the units (mm)"],
         ],
         columns: [
-            { name: "name", title: "Alias", kind: "text" },
+            { name: "name", title: "Name", kind: "text" },
             { name: "path", title: "Path", kind: "expression" },
         ],
     },
@@ -151,7 +151,7 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
             ["What", "A limit the design must keep. Both sides can be nonlinear"],
             ["Example", "$x \\le 10$ keeps $x$ below or equal to $10$"],
             ["Check", "The result marks a limit VIOLATED when it is not met."],
-            ["Volume constraint", "inside(volume, point, ...) is the depth in mm to the volume surface: $\\geq 0$ inside, $< 0$ outside. Use $\\geq 0$ to keep points inside, or $\\geq 2$ for a 2 mm margin. Only constraints can use it."],
+            ["Volume constraint", "inside(volume, point, ...) is the depth in mm to the volume surface: $\\geq 0$ inside, $< 0$ outside. Use $\\geq 0$ to keep points inside, or for example $\\geq 2$ for a 2 mm margin."],
         ],
         columns: [
             { name: "name", title: "Name", kind: "text" },
@@ -295,7 +295,7 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             if (clean(pathInput.value)) openInSolve(clean(pathInput.value));
             else show("Choose a model file first", false);
         });
-        row.append(textField("name", alias, "alias", "name"), pathInput, browse, remove);
+        row.append(textField("name", alias, "name", "name"), pathInput, browse, remove);
         if (model) row.append(details);
         bodies.get(kind)!.append(row);
     };
