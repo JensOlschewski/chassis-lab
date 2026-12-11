@@ -113,13 +113,13 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
     {
         kind: "signals",
         title: "Signals",
-        subtitle: "A named value computed from model results or other signals. Objectives and constraints use it by name.",
+        subtitle: "Your own signals, computed from model results.",
         help: [
-            ["Order", "Signals can use each other in any order"],
-            ["Names", "Letters, digits and _, starting with a letter. Reserved don't use! x, y, z, xyz, end, s, pi or a function name."],
-            ["Functions", "The following Matlab functions can be used: abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1, use MATLAB help for details"],
-            ["Operators", "+ - * / ^ .* ./ .^ and pi. Use .x .y .z to pick a component of a vector."],
-            ["Index", "One index along time: val(mid), val(2:end), val(round(end/2))."],
+            ["Signals", "A signal is a named value you calculate from model results or other signals. Objectives and constraints use it by its name. Formulas use MATLAB syntax. Signals can use each other, in any order."],
+            ["Names", "Letters, digits and _, starting with a letter. Do not use x, y, z, xyz, end, s, pi or a function name."],
+            ["Operators", "+ - * / ^ .* ./ .^ and pi. Pick a vector component with .x, .y or .z."],
+            ["Functions", "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
+            ["Index", "Use MATLAB like indexing: value(5), value(end), value(2:end)."],
         ],
         columns: [
             { name: "name", title: "Name", kind: "text" },
