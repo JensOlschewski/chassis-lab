@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { setupBrowse } from "./browse";
 import { colorFor } from "./colors";
-import { AXIS, Curve, SignalInfo, Signals, Summary, drawChart, labelOf, setupTools } from "./chart";
+import { SAMPLE, Curve, SignalInfo, Signals, Summary, buildCsv, drawChart, labelOf, setupTools } from "./chart";
 import { roleOf, setupReport } from "./report";
 import { pick } from "./browse";
 import { FUNCTIONS, attachCompletion } from "./complete";
@@ -79,6 +79,7 @@ export function setupInspect() {
 
   let choices: Choice[] = [];
   let axes: string[] = [];
+  let csv = "";
   /** A solver solution carries its signals with the listing; HDF5 signals are read per plot. */
   let solution: Signals | null = null;
   let viewer: Viewer | null = null;
@@ -133,8 +134,8 @@ export function setupInspect() {
 
     const swatch = document.createElement("span");
     swatch.className = "swatch";
-    const x = signalField("x", "X axis", choices.some((c) => c.value === "time") ? "time" : AXIS);
-    const y = signalField("y", "Y axis", choices[1].value);
+    const x = signalField("x", "X axis", SAMPLE);
+    const y = signalField("y", "Y axis", choices.find((c) => c.value !== SAMPLE && c.value !== "time")!.value);
 
     const visible = document.createElement("input");
     visible.type = "checkbox";
@@ -294,7 +295,7 @@ export function setupInspect() {
 
   setupBrowse(pathForm);
   setupBrowse(form);
-  setupTools(chart, document.querySelector<HTMLElement>("#inspect-tools")!, () => axes, show);
+  setupTools(chart, document.querySelector<HTMLElement>("#inspect-tools")!, () => axes, show, () => csv);
 
   addButton.addEventListener("click", () => {
     addRow();
@@ -310,8 +311,8 @@ export function setupInspect() {
     summaryText.hidden = true;
     drawScene(null);
     viewerSection.hidden = true;
-    viewerSection.open = true;
-    plotSection.open = true;
+    viewerSection.open = false;
+    plotSection.open = false;
     layout.value = "";
     solution = null;
     signalsBody.replaceChildren();
@@ -367,10 +368,8 @@ export function setupInspect() {
         signals = solution.signals;
         summaryText.textContent = result.summary.trim();
         summaryText.hidden = false;
-        // The viewer waits folded until asked for; the plot is open.
+        // Both sections wait folded until asked for.
         viewerSection.hidden = !result.frames;
-        viewerSection.open = false;
-        plotSection.open = true;
         await drawScene(result.frames);
       } else {
         signals = result.signals;
@@ -380,7 +379,9 @@ export function setupInspect() {
       const sorted = [...signals]
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((signal) => ({ value: signal.name, text: labelOf(signal) }));
-      choices = [{ value: AXIS, text: AXIS }, ...sorted];
+      // A solution's time is its axis, not a listed signal.
+      const time = solution ? [{ value: "time", text: "time" }] : [];
+      choices = [{ value: SAMPLE, text: SAMPLE }, ...time, ...sorted];
       defineLabel.hidden = false;
       // A problem's signal paths are model paths: they only fit a solver solution.
       takeButton.hidden = !solution;
@@ -499,7 +500,7 @@ export function setupInspect() {
       if (!isSolution(result)) throw new Error(`${label}: not a solver solution`);
       const computed = formulas.length ? await withFormulas(path, formulas).catch(() => []) : [];
       result.signals.signals.push(...computed);
-      const has = (name: string) => name === AXIS || result.signals.signals.some((signal) => signal.name === name);
+      const has = (name: string) => name === SAMPLE || name === "time" || result.signals.signals.some((signal) => signal.name === name);
       for (const curve of curves) {
         const lacking = [curve.x, curve.y].filter((name) => !has(name));
         if (lacking.length) missing.push(`${lacking.join(", ")} not in ${label}`);
@@ -518,7 +519,7 @@ export function setupInspect() {
       // A field is a listed signal, or else a formula over the file's signals.
       const known = new Set(choices.map((choice) => choice.value));
       const used = new Set(curves.flatMap(({ x, y }) => [x, y]));
-      used.delete(AXIS);
+      used.delete(SAMPLE);
       const bad = definitions().find(([name, expr]) => !/^[A-Za-z][A-Za-z0-9_]*$/.test(name) || !expr);
       if (bad) throw new Error(`Signal "${bad[0]}": needs a name (letters, digits, _) and an expression`);
       const formulas = [...used].filter((name) => !known.has(name));
@@ -532,6 +533,7 @@ export function setupInspect() {
       plot.hidden = false;
       const pressed = document.querySelector<HTMLElement>("#inspect-tools [aria-pressed=true]");
       // Keep the tool the user picked across redraws.
+      csv = buildCsv(data, compared.curves);
       axes = await drawChart(chart, data, compared.curves, pressed?.dataset.tool);
       footer.textContent = `File: ${file.value.trim()} · ${curves.length} curve${curves.length > 1 ? "s" : ""}`;
       show(compared.missing.join("; "), compared.missing.length === 0);

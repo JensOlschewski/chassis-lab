@@ -139,9 +139,9 @@ fn cancel_solve(cancel: State<'_, worker::Cancel>) {
     cancel.kill();
 }
 
-/// Writes an exported chart image to the path the user chose in the save dialog.
+/// Writes an export (chart image or CSV) to the path the user chose in the save dialog.
 #[tauri::command]
-fn save_image(path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
+fn save_file(path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
     std::fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))
 }
 
@@ -269,7 +269,7 @@ fn main() {
             check_runtime,
             install_runtime,
             cancel_solve,
-            save_image,
+            save_file,
             path_kind,
             read_report_file,
             open_report_plots
