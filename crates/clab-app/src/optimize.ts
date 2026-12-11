@@ -119,7 +119,7 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
             ["Names", "Letters, digits and _, starting with a letter. Do not use x, y, z, xyz, end, s, pi or a function name."],
             ["Operators", "+ - * / ^ .* ./ .^ and pi. Pick a vector component with .x, .y or .z."],
             ["Functions", "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
-            ["Index", "Use MATLAB like indexing: value(5), value(end), value(2:end), value(mid), value(round(end/2))"],
+            ["Index", "Use MATLAB like indexing: value(5), value(end), value(2:end)."],
         ],
         columns: [
             { name: "name", title: "Name", kind: "text" },
