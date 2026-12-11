@@ -56,6 +56,22 @@ export function seriesFor(data: Signals, name: string): Series {
   return { label: labelOf(signal), values: signal.values };
 }
 
+/** Every signal the curves use, once each, as CSV columns after a 1-based `index`; shorter columns end blank. */
+export function buildCsv(data: Signals, curves: Curve[]): string {
+  const columns = new Map<string, number[]>();
+  for (const curve of curves) {
+    for (const name of [curve.x, curve.y]) {
+      const { label, values } = seriesFor(curve.data ?? data, name);
+      columns.set(`${curve.series ? `${curve.series}: ` : ""}${label}`, values);
+    }
+  }
+  const quote = (cell: string) => (/[",\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
+  const rows = Math.max(...[...columns.values()].map((values) => values.length));
+  const lines = [["index", ...columns.keys()].map(quote).join(",")];
+  for (let i = 0; i < rows; i++) lines.push([i + 1, ...[...columns.values()].map((values) => values[i] ?? "")].join(","));
+  return lines.join("\n") + "\n";
+}
+
 /** Plotly names the first axis `x`/`y` and the rest `x2`/`y2`, … */
 const suffix = (index: number) => (index === 0 ? "" : String(index + 1));
 
@@ -161,6 +177,7 @@ export function setupTools(
   tools: HTMLElement,
   axes: () => string[],
   report: (message: string, ok?: boolean) => void,
+  csv: () => string = () => "",
 ): void {
   const buttons = [...tools.querySelectorAll<HTMLButtonElement>("button")];
   // Esc leaves fullscreen.
@@ -175,6 +192,17 @@ export function setupTools(
     const tool = button.dataset.tool!;
     if (tool === "fullscreen") {
       toggleFullscreen(chart, tools, button);
+      return;
+    }
+    if (tool === "csv") {
+      try {
+        const path = await save({ defaultPath: "signals.csv", filters: [{ name: "CSV", extensions: ["csv"] }] });
+        if (!path) return;
+        await invoke("save_file", { path, bytes: Array.from(new TextEncoder().encode(csv())) });
+        report(`Saved ${path}`);
+      } catch (error) {
+        report(String(error), false);
+      }
       return;
     }
     if (tool === "export") {
@@ -197,7 +225,7 @@ export function setupTools(
           await paint("transparent", getComputedStyle(document.body).color);
         }
         const bytes = new Uint8Array(await (await fetch(image)).arrayBuffer());
-        await invoke("save_image", { path, bytes: Array.from(bytes) });
+        await invoke("save_file", { path, bytes: Array.from(bytes) });
         report(`Saved ${path}`);
       } catch (error) {
         report(String(error), false);

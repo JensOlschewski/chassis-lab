@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { setupBrowse } from "./browse";
 import { colorFor } from "./colors";
-import { AXIS, Curve, SignalInfo, Signals, Summary, drawChart, labelOf, setupTools } from "./chart";
+import { AXIS, Curve, SignalInfo, Signals, Summary, buildCsv, drawChart, labelOf, setupTools } from "./chart";
 import { roleOf, setupReport } from "./report";
 import { pick } from "./browse";
 import { FUNCTIONS, attachCompletion } from "./complete";
@@ -79,6 +79,7 @@ export function setupInspect() {
 
   let choices: Choice[] = [];
   let axes: string[] = [];
+  let csv = "";
   /** A solver solution carries its signals with the listing; HDF5 signals are read per plot. */
   let solution: Signals | null = null;
   let viewer: Viewer | null = null;
@@ -294,7 +295,7 @@ export function setupInspect() {
 
   setupBrowse(pathForm);
   setupBrowse(form);
-  setupTools(chart, document.querySelector<HTMLElement>("#inspect-tools")!, () => axes, show);
+  setupTools(chart, document.querySelector<HTMLElement>("#inspect-tools")!, () => axes, show, () => csv);
 
   addButton.addEventListener("click", () => {
     addRow();
@@ -310,8 +311,8 @@ export function setupInspect() {
     summaryText.hidden = true;
     drawScene(null);
     viewerSection.hidden = true;
-    viewerSection.open = true;
-    plotSection.open = true;
+    viewerSection.open = false;
+    plotSection.open = false;
     layout.value = "";
     solution = null;
     signalsBody.replaceChildren();
@@ -367,10 +368,8 @@ export function setupInspect() {
         signals = solution.signals;
         summaryText.textContent = result.summary.trim();
         summaryText.hidden = false;
-        // The viewer waits folded until asked for; the plot is open.
+        // Both sections wait folded until asked for.
         viewerSection.hidden = !result.frames;
-        viewerSection.open = false;
-        plotSection.open = true;
         await drawScene(result.frames);
       } else {
         signals = result.signals;
@@ -532,6 +531,7 @@ export function setupInspect() {
       plot.hidden = false;
       const pressed = document.querySelector<HTMLElement>("#inspect-tools [aria-pressed=true]");
       // Keep the tool the user picked across redraws.
+      csv = buildCsv(data, compared.curves);
       axes = await drawChart(chart, data, compared.curves, pressed?.dataset.tool);
       footer.textContent = `File: ${file.value.trim()} · ${curves.length} curve${curves.length > 1 ? "s" : ""}`;
       show(compared.missing.join("; "), compared.missing.length === 0);

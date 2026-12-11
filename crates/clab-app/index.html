@@ -110,7 +110,7 @@
 
         <form id="inspect-signals" hidden>
           <pre id="inspect-summary" class="info" hidden></pre>
-          <details id="inspect-viewer-section" open hidden>
+          <details id="inspect-viewer-section" hidden>
             <summary><span>Viewer</span></summary>
             <span id="inspect-viewbar" class="path-row">
               <input name="view" placeholder="optional view-config-file.json" />
@@ -124,7 +124,7 @@
               <menu><button type="button">Close</button></menu>
             </dialog>
           </details>
-          <details id="inspect-plot-section" open>
+          <details id="inspect-plot-section">
             <summary><span>Plot</span></summary>
             <div id="define-label" hidden>
               <label class="check"><input type="checkbox" id="define-signals" />Define own signals</label>
@@ -150,7 +150,8 @@
                 <button type="button" data-tool="zoom" aria-pressed="true">Zoom</button>
                 <button type="button" data-tool="pan" aria-pressed="false">Pan</button>
                 <button type="button" data-tool="fit">Fit</button>
-                <button type="button" data-tool="export">Export</button>
+                <button type="button" data-tool="export">Export PNG</button>
+                <button type="button" data-tool="csv">Export CSV</button>
                 <button type="button" data-tool="fullscreen" aria-pressed="false">Fullscreen</button>
               </div>
             </div>
@@ -171,7 +172,7 @@
                 <button type="button" data-tool="zoom" aria-pressed="true">Zoom</button>
                 <button type="button" data-tool="pan" aria-pressed="false">Pan</button>
                 <button type="button" data-tool="fit">Fit</button>
-                <button type="button" data-tool="export">Export</button>
+                <button type="button" data-tool="export">Export PNG</button>
                 <button type="button" data-tool="fullscreen" aria-pressed="false">Fullscreen</button>
               </div>
             </div>
