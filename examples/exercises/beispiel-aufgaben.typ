@@ -131,7 +131,7 @@ Folgende Optimierungsproblem ist gegeben:
   columns: (auto, auto, auto, auto, 1fr),
   align: (left, center, center, center, left),
   table.header[*Hardpoint*][*X [mm]*][*Y [mm]*][*Z [mm]*][*Randbedingung*],
-  [L], [3900 … 4000], [−520 … −470], [400 … 450], [Bauraumquader],
+  [L], [3900 … 4000], [−550 … −470], [400 … 450], [Bauraumquader],
   [U], [4650 … 4750], [−600 … −520], [530 … 600], [Bauraumquader],
   [RL ],
   [4100 … 4400],
@@ -217,7 +217,7 @@ darf. Sie ergeben sich aus den Angaben von oben:
 ```toml
 [design]
 HP_L_X  = [3900, 4000]
-HP_L_Y  = [-520, -470]
+HP_L_Y  = [-550, -470]
 HP_L_Z  = [400, 450]
 HP_RL_X = [4100, 4400]
 HP_RL_Y = [-700, -500]
