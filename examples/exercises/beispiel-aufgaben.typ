@@ -18,7 +18,6 @@
 Löse das MLTA-Modell in der vorliegenden Konfiguration und speichere das
 Ergebnis in einem neuen Ordner `results/1a-pwt.json`.
 
-
 Alternativ über die Kommandozeile:
 
 ```bash
@@ -82,7 +81,7 @@ Reifennachlaufmoment mit einem Reifennachlauf von 30 mm.
 Kopiere wieder ein neues Modell `model-compliance.json`.
 
 *1. Elastizitäten einschalten.* Aktiviere alle Lagerelatizitäten in der App.
-Alternativ setze in der json `primary_bushings` (und `secondary_bushings`) bei
+Alternativ setze in der json `primary_bushings` und `secondary_bushings`bei
 allen Lagern `"active": 1`.
 
 *2. Radhub abschalten.* Die Plattformen bewegen sich nicht (Konstruktionslage),
@@ -109,8 +108,10 @@ clab solve examples/mlta-example/model-compliance.json \
     --json results/1c-compliance.json
 ```
 
-Erstelle einen neuen Plot mit der Zeit(axis) auf der *x-Achse*:
+Erstelle einen neuen Plot mit der Kraft eingeleiteten Kraft und dem Spur und
+Sturzwinkel:
 
+- x: `drives.force_torque.ForceLeftWheelpatch.linear.y`
 - y: `characteristics.toecamber.l_toe`
 - y: `characteristics.toecamber.l_camber`
 
@@ -131,7 +132,7 @@ Folgende Optimierungsproblem ist gegeben:
   columns: (auto, auto, auto, auto, 1fr),
   align: (left, center, center, center, left),
   table.header[*Hardpoint*][*X [mm]*][*Y [mm]*][*Z [mm]*][*Randbedingung*],
-  [L], [3900 … 4000], [−520 … −470], [400 … 450], [Bauraumquader],
+  [L], [3900 … 4000], [−550 … −470], [400 … 450], [Bauraumquader],
   [U], [4650 … 4750], [−600 … −520], [530 … 600], [Bauraumquader],
   [RL ],
   [4100 … 4400],
@@ -217,7 +218,7 @@ darf. Sie ergeben sich aus den Angaben von oben:
 ```toml
 [design]
 HP_L_X  = [3900, 4000]
-HP_L_Y  = [-520, -470]
+HP_L_Y  = [-550, -470]
 HP_L_Z  = [400, 450]
 HP_RL_X = [4100, 4400]
 HP_RL_Y = [-700, -500]
@@ -241,10 +242,9 @@ Matlab funktionen definiert, so dass die Matlab-Hilfe hier weiterhilft #link(
   "https://de.mathworks.com/help/matlab",
 ).
 
-Als Radhub dient die Z-Position des Radmittelpunkts `RM`(Die Gradienten sind
-die Steigung von Spur bzw. Sturz über dem Radhub, ausgewertet in
-Konstruktionslage. Schrägfederungs- und Bremsstützwinkel folgen aus der
-Radträgerbewegung.
+Als Radhub dient die Z-Position des Radmittelpunkts `RM`(Die Gradienten sind die
+Steigung von Spur bzw. Sturz über dem Radhub, ausgewertet in Konstruktionslage.
+Schrägfederungs- und Bremsstützwinkel folgen aus der Radträgerbewegung.
 
 ```toml
 [signals]
@@ -404,4 +404,3 @@ Oder in der App über Optimize
 
 Werte anschließend das Optimierte Design aus und vergleiche es mit dem
 Ist-Design.
-
