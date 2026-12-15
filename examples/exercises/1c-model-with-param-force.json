@@ -988,7 +988,7 @@
         "step_parameters": {
             "t_start": [0],
             "t_end": [30],
-            "h": [1],
+            "h": [0.1],
             "h_preload": [0.1]
         },
         "umodes": {
@@ -1023,36 +1023,36 @@
     "drives": {
         "force_torque_drives": {
             "Force Left Wheelcenter": {
-                "signal": [
-                    "~",
-                    "~",
-                    "sin(2*pi*1/30*time)*10000",
-                    "~",
-                    "~",
-                    "~"
-                ],
+                "signal": ["~", "~", "~", "~", "~", "~"],
                 "i": 0,
                 "j": 3
             },
             "Force Right Wheelcenter": {
-                "signal": [
-                    "~",
-                    "~",
-                    "sin(2*pi*1/30*time)*10000",
-                    "~",
-                    "~",
-                    "~"
-                ],
+                "signal": ["~", "~", "~", "~", "~", "~"],
                 "i": 0,
                 "j": 10
             },
             "Force Left Wheelpatch": {
-                "signal": ["~", "~", "~", "~", "~", "~"],
+                "signal": [
+                    "~",
+                    "sin(2*pi*1/30*time)*10000",
+                    "~",
+                    "~",
+                    "~",
+                    "sin(2*pi*1/30*time)*10000*30"
+                ],
                 "i": 0,
                 "j": 4
             },
             "Force Right Wheelpatch": {
-                "signal": ["~", "~", "~", "~", "~", "~"],
+                "signal": [
+                    "~",
+                    "sin(2*pi*1/30*time)*10000",
+                    "~",
+                    "~",
+                    "~",
+                    "sin(2*pi*1/30*time)*10000*30"
+                ],
                 "i": 0,
                 "j": 11
             }
