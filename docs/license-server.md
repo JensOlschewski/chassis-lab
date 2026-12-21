@@ -46,8 +46,10 @@ still runs.
   `0600`. Holds install ID, key, token.
 - No state: register. Offline, this fails with clear error.
 - Every run calls `validate`, stores renewed token. `403` removes token, command
-  fails: `no valid license: run 'clab license activate <KEY>'`. Next run asks
-  server again, so `unrevoke` heals the client.
+  fails with a neutral message that names no license and no reason, only the
+  support address and a short install ID. `clab license activate` and
+  `clab license status` still print the real reason. Next run asks server
+  again, so `unrevoke` heals the client.
 - `clab license activate <KEY> | status | deactivate`. `status` asks server,
   falls back to stored token offline.
 - Offline check uses local clock.

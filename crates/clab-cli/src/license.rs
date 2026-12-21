@@ -21,6 +21,7 @@ const SERVER: &str = "https://clab.license.mariecolette.de";
 const PUBLIC_KEY: &str = "MK1RsG6OxxmXlJOTpn/cAPdz8m/UAOb/f5uB9pJjZBs=";
 const FINGERPRINT_SALT: &str = "clab-license-v1";
 const NO_LICENSE: &str = "no valid license: run 'clab license activate <KEY>'";
+const SUPPORT: &str = "jens.olschewski@uni-siegen.de";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Subcommand)]
@@ -258,8 +259,19 @@ fn unix_now() -> u64 {
         .map_or(0, |elapsed| elapsed.as_secs())
 }
 
+/// Marks a refusal of the license itself. `clab license` shows its text and cause; the gate that guards
+/// every other command shows `Gate::refused` instead, which does not name a license.
+#[derive(Debug)]
+struct NoLicense;
+
+impl std::fmt::Display for NoLicense {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(NO_LICENSE)
+    }
+}
+
 fn denied(code: ErrorCode) -> anyhow::Error {
-    anyhow!(code).context(NO_LICENSE)
+    anyhow!(code).context(NoLicense)
 }
 
 fn unreachable(reason: String) -> anyhow::Error {
@@ -284,6 +296,29 @@ impl<S: Server> Gate<S> {
             Some(state) => self.check(state).map(|(claims, _)| claims),
             None => self.register(),
         }
+        .map_err(|error| {
+            if error.downcast_ref::<NoLicense>().is_some() {
+                self.refused()
+            } else {
+                error
+            }
+        })
+    }
+
+    /// What a command shows when the license is refused: no word about licenses or the reason,
+    /// but the support address and a short ID that finds this installation on the server.
+    fn refused(&self) -> anyhow::Error {
+        let id = self
+            .store
+            .load()
+            .map(|state| {
+                format!(
+                    " (ID {})",
+                    state.install_id.chars().take(8).collect::<String>()
+                )
+            })
+            .unwrap_or_default();
+        anyhow!("this installation cannot run clab right now{id}. Please contact {SUPPORT}.")
     }
 
     /// Asks the server on every call, so a revocation takes effect at once. An
@@ -294,7 +329,7 @@ impl<S: Server> Gate<S> {
         let claims = state
             .token
             .as_ref()
-            .map(|token| self.accept(&state.install_id, token).context(NO_LICENSE))
+            .map(|token| self.accept(&state.install_id, token).context(NoLicense))
             .transpose()?;
         let request = ValidateRequest {
             key: state.key.clone(),
@@ -318,7 +353,7 @@ impl<S: Server> Gate<S> {
                 Some(claims) if self.now < claims.valid_until => Ok((claims, false)),
                 Some(_) => Err(unreachable(reason)
                     .context("the license check is overdue and the grace period has ended")),
-                None => bail!(NO_LICENSE),
+                None => return Err(anyhow!(NoLicense)),
             },
         }
     }
@@ -571,6 +606,16 @@ mod tests {
         format!("{error:#}")
     }
 
+    /// A refused run names neither a license nor the reason, and says whom to ask.
+    fn assert_neutral(error: &anyhow::Error) {
+        let text = message(error).to_lowercase();
+        assert!(text.contains(SUPPORT), "{error:#}");
+        assert!(
+            !text.contains("licen") && !text.contains("revoked") && !text.contains("key"),
+            "{error:#}"
+        );
+    }
+
     #[test]
     fn the_first_run_registers() {
         let f = fixture(START);
@@ -594,7 +639,7 @@ mod tests {
         let f = fixture(START);
         *f.gate.server.register.borrow_mut() = Some(Err(Refusal::Denied(ErrorCode::InvalidKey)));
         let error = f.gate.require().unwrap_err();
-        assert!(message(&error).starts_with(NO_LICENSE), "{error:#}");
+        assert_neutral(&error);
         assert!(f.gate.store.load().is_none());
     }
 
@@ -615,7 +660,7 @@ mod tests {
         saved(&f.gate, Some(token("inst", START)));
         *f.gate.server.validate.borrow_mut() = Some(Err(Refusal::Denied(ErrorCode::InvalidKey)));
         let error = f.gate.require().unwrap_err();
-        assert!(message(&error).starts_with(NO_LICENSE), "{error:#}");
+        assert_neutral(&error);
         assert!(f.gate.store.load().unwrap().token.is_none());
         // Offline, the dropped token stays dropped.
         assert!(f.gate.require().is_err());
@@ -644,7 +689,7 @@ mod tests {
         let forged = token_by(&SigningKey::from_bytes(&[6; 32]), "inst", START);
         saved(&f.gate, Some(forged));
         let error = f.gate.require().unwrap_err();
-        assert!(message(&error).starts_with(NO_LICENSE), "{error:#}");
+        assert_neutral(&error);
         assert_eq!(f.gate.server.calls.get(), 0);
     }
 
