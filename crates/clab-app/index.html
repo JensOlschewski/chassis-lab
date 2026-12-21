@@ -238,6 +238,14 @@
             <div id="solve-sections"></div>
           </fieldset>
 
+          <label>
+            Output <span class="optional">optional file or folder, defaults to the model's folder</span>
+            <span class="path-row">
+              <input name="output" placeholder="model-solution.json" />
+              <button type="button" data-browse="save" data-target="output" data-extensions="json">Browse…</button>
+            </span>
+          </label>
+
           <div class="path-row actions">
             <button type="submit" class="primary">Solve</button>
             <button type="button" id="solve-save" hidden>Save model…</button>
@@ -282,6 +290,14 @@
           <fieldset id="optimize-adjusted" hidden>
             <div id="optimize-sections"></div>
           </fieldset>
+
+          <label>
+            Output <span class="optional">optional file or folder, defaults to the problem's folder</span>
+            <span class="path-row">
+              <input name="output" placeholder="problem-optimized.json" />
+              <button type="button" data-browse="save" data-target="output" data-extensions="json">Browse…</button>
+            </span>
+          </label>
 
           <div class="path-row actions">
             <div class="button-group">

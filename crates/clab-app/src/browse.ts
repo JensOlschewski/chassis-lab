@@ -19,7 +19,7 @@ export function setupBrowse(form: HTMLFormElement): void {
       const extensions = button.dataset.extensions?.split(",");
       let selected: string | null;
       if (button.dataset.browse === "save") {
-        const source = value(button.dataset.suggestFrom ?? "").trim().replace(/^"|"$/g, "");
+        const source = button.dataset.suggestFrom ? value(button.dataset.suggestFrom).trim().replace(/^"|"$/g, "") : "";
         const defaultPath = source
           ? source.replace(/\.[^./\\]*$/, `.${extensions?.[0] ?? ""}`)
           : undefined;

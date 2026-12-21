@@ -4,6 +4,7 @@ import { pick, setupBrowse } from "./browse";
 import { FUNCTIONS, attachCompletion } from "./complete";
 import { setupGrid } from "./grid";
 import { Help, helpMark, setupHelp } from "./help";
+import { resolveOutput } from "./output";
 import { Section } from "./parameters";
 import { element } from "./sections";
 import { Outcome, errorLine } from "./worker";
@@ -176,7 +177,7 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
 /** `model.toml` gives `model-optimized.json` unless the user chooses another file. */
 const defaultOutput = (problem: string, dryRun: boolean) => problem.replace(/\.toml$/i, "") + (dryRun ? "-dry-run.json" : "-optimized.json");
 /** The solution file Optimize writes beside a result path for one model. */
-const solutionPath = (output: string, alias: string) => output.replace(/\.json$/i, `-${alias}-solution.json`);
+const solutionPath = (output: string, alias: string) => output.replace(/\.[^./\\]*$/, "") + `-${alias}-solution.json`;
 
 const identifiers = (text: string) => text.match(/(?<![\w.])[A-Za-z_]\w*/g) ?? [];
 const aliasesIn = (text: string, aliases: string[]) => aliases.filter((alias) => new RegExp(`(?<![\\w.])${alias}\\.`).test(text));
@@ -517,8 +518,8 @@ export function setupOptimize(openInSolve: (path: string) => void, openInInspect
             show(error instanceof Error ? error.message : String(error), false);
             return;
         }
-        // The result and one solution per model go beside the problem file, a dry run too.
-        const output = defaultOutput(path, dryRun);
+        // Without an Output the result and one solution per model go beside the problem file, a dry run too.
+        const output = await resolveOutput(field("output").value, defaultOutput(path, dryRun));
         let force = false;
         // clab refuses to replace any of these, so ask once about all that exist.
         const files = [output, ...Object.keys(problem.models).map((name) => solutionPath(output, name))];
