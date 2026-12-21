@@ -1,17 +1,17 @@
 function drives = driveSignals(driveStruct)
 % Builds the drives of the solution: the signal of each drive over time, by the
-% name of the model JSON, split into linear (x, y, z) and angular (rx, ry, rz)
-% like the body velocities. relonomic are the motion drives, force_torque the
-% force drives.
+% name of the model JSON, split into three rows each. relonomic (motion drives)
+% gives linear (x, y, z) and angular (rx, ry, rz) like the body velocities;
+% force_torque gives force (x, y, z) and moment (x, y, z).
 drives = struct();
-drives.relonomic = signalsOf(driveStruct.signalReloStruct);
-drives.force_torque = signalsOf(driveStruct.signalForceStruct);
+drives.relonomic = signalsOf(driveStruct.signalReloStruct, 'linear', 'angular');
+drives.force_torque = signalsOf(driveStruct.signalForceStruct, 'force', 'moment');
 end
 
-function group = signalsOf(signals)
+function group = signalsOf(signals, first, second)
 group = struct();
 for k = 1:numel(signals)
     rows = signals(k).signal_array;
-    group.(signals(k).name) = struct('linear', rows(1:3, :), 'angular', rows(4:6, :));
+    group.(signals(k).name) = struct(first, rows(1:3, :), second, rows(4:6, :));
 end
 end
