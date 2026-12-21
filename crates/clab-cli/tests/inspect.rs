@@ -322,7 +322,7 @@ fn json_rejects_unknown_signal_bad_flags_and_non_hdf5() {
     fs::write(&json, "{}").unwrap();
     let output = inspect(&json, &["--json", "--list"]);
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains(".h5 or .hdf5"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("has no signals to show"));
 }
 
 #[test]
