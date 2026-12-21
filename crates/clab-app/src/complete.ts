@@ -1,32 +1,10 @@
+import { fuzzy } from "./fuzzy";
 import { element } from "./sections";
 
 /** Functions a formula may call, as `docs/optimize-problem.md` lists them; a bracket marks a call. */
 export const FUNCTIONS = "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1 inside".split(" ").map((name) => `${name}(`);
 
 const WORD = /[A-Za-z0-9_.]/;
-const SHOWN = 50;
-
-/** Positions of `query` in `text` as a case-insensitive subsequence, with a score; `null` when it does not match. */
-export function fuzzy(query: string, text: string): { score: number; at: number[] } | null {
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
-  const at: number[] = [];
-  let score = 0;
-  let from = 0;
-  for (const char of q) {
-    const index = t.indexOf(char, from);
-    if (index < 0) return null;
-    // Runs of letters and starts of words (after `.` or `_`) count most.
-    if (index === from && at.length) score += 3;
-    if (index === 0 || ".".includes(t[index - 1]) || t[index - 1] === "_") score += 2;
-    at.push(index);
-    from = index + 1;
-  }
-  if (t.includes(q)) score += 5;
-  // The exact name leads.
-  if (t === q) score += 100;
-  return { score: score - text.length / 100, at };
-}
 
 /** The identifier-like text left of the caret, and where it starts. */
 function tokenAt(input: HTMLInputElement) {
@@ -99,8 +77,7 @@ export function attachCompletion(input: HTMLInputElement, candidates: () => stri
         // A word that is already complete needs no suggestion, but a single-value field lists its own name too.
         return found && (single() || candidate !== text) ? [{ text: candidate, ...found }] : [];
       })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, SHOWN);
+      .sort((a, b) => b.score - a.score);
     render();
   };
 
