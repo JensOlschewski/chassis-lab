@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { setupBrowse } from "./browse";
 import { colorFor } from "./colors";
-import { SAMPLE, Curve, SignalInfo, Signals, Summary, buildCsv, drawChart, labelOf, setupTools } from "./chart";
+import { SAMPLE, Curve, SignalInfo, Signals, Summary, buildCsv, drawChart, labelOf, setupTools, themeChart } from "./chart";
 import { roleOf, setupReport } from "./report";
 import { pick } from "./browse";
 import { FUNCTIONS, attachCompletion } from "./complete";
@@ -296,6 +296,8 @@ export function setupInspect() {
   setupBrowse(pathForm);
   setupBrowse(form);
   setupTools(chart, document.querySelector<HTMLElement>("#inspect-tools")!, () => axes, show, () => csv);
+  // The plot is transparent and takes its colors from the theme, so it repaints when the system theme flips.
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => axes.length && void themeChart(chart, axes));
 
   addButton.addEventListener("click", () => {
     addRow();

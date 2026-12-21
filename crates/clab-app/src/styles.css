@@ -7,6 +7,7 @@
   --muted: #7a7769;
   --accent: #c15f3c;
   --accent-text: #ffffff;
+  --baseline: #000000;
   --error: #b3261e;
   --ok: #2e7d32;
   --radius: 8px;
@@ -22,6 +23,7 @@
     --border: #3d3d3a;
     --text: #ece9df;
     --muted: #9c9a8e;
+    --baseline: #ece9df;
     --error: #f2a29b;
     --ok: #8fd19e;
   }
