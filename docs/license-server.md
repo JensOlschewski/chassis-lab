@@ -14,7 +14,7 @@ Two ways in:
 - **Manual:** admin runs `create --person`. User binds key with `activate`.
 
 - Server answers with signed token. `valid_until` = now + grace (`--grace-days`,
-  default 1). Client asks server on every run. Server unreachable: client runs
+  default 7). Client asks server on every run. Server unreachable: client runs
   until `valid_until`, then fails. Each online run resets the clock.
 
 - `revoke` bites at the client's next online check. Offline client notices only
@@ -37,7 +37,7 @@ registration accepted or closed, version. No licenses, names or counts.
 
 These commands are gated with license check.
 
-`clab convert|analyze|compare|inspect|solve`
+`clab convert|analyze|compare|inspect|solve|optimize`
 (`crates/clab-cli/src/license.rs`). `--help`, `--version`, `clab license ...`
 need none. `clab license` is hidden from `clab --help` and completions, but
 still runs.
