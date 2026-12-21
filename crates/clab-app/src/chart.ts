@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
+import { resolveColor } from "./colors";
 
 export interface SignalInfo {
   name: string;
@@ -73,6 +74,22 @@ export function buildCsv(data: Signals, curves: Curve[]): string {
   return lines.join("\n") + "\n";
 }
 
+/** `rgb()`/`rgba()` text (what `getComputedStyle` returns) with another alpha; other colors stay as they are. */
+const tint = (color: string, alpha: number) => {
+  const channels = color.match(/[\d.]+/g);
+  return channels && color.startsWith("rgb") ? `rgba(${channels.slice(0, 3).join(",")},${alpha})` : color;
+};
+
+/** Frame, ticks, grid and zero line of one axis. The transparent plot would otherwise get Plotly's white-page greys. */
+const frameColors = (text: string) => ({
+  linecolor: text,
+  tickcolor: text,
+  gridcolor: tint(text, 0.12),
+  zerolinecolor: tint(text, 0.4),
+});
+
+const pageText = () => getComputedStyle(document.body).color;
+
 /** Plotly names the first axis `x`/`y` and the rest `x2`/`y2`, … */
 const suffix = (index: number) => (index === 0 ? "" : String(index + 1));
 
@@ -92,7 +109,9 @@ export function buildChart(data: Signals, curves: Curve[], text: string) {
       name: `${curve.series ? `${curve.series}: ` : ""}${ys.label} vs ${xs.label}`,
       type: "scatter",
       mode: "lines",
-      line: { color: curve.color, width: 1.5, dash: curve.dash ?? "solid" },
+      line: { color: resolveColor(curve.color), width: 1.5, dash: curve.dash ?? "solid" },
+      // A themed color is looked up again when the theme changes.
+      meta: curve.color.startsWith("var(") ? curve.color : undefined,
       xaxis: `x${s}`,
       yaxis: `y${s}`,
     };
@@ -102,7 +121,7 @@ export function buildChart(data: Signals, curves: Curve[], text: string) {
   const common = (members: Curve[], pick: (curve: Curve) => string) =>
     new Set(members.map(pick)).size === 1 ? seriesFor(data, pick(members[0])).label : "";
 
-  const frame = { showline: true, mirror: true, linecolor: text, ticks: "outside" };
+  const frame = { showline: true, mirror: true, ticks: "outside", zerolinewidth: 1, ...frameColors(text) };
   const height = (1 - PANEL_GAP * (panels.length - 1)) / panels.length;
   const axes: Record<string, object> = {};
   panels.forEach((panel, index) => {
@@ -153,10 +172,59 @@ export async function drawChart(
 ): Promise<string[]> {
   // Plotly is large; load it on first plot only.
   const { default: Plotly } = await import("plotly.js-basic-dist-min");
-  const { traces, layout, axes, pixels } = buildChart(data, curves, getComputedStyle(document.body).color);
+  const { traces, layout, axes, pixels } = buildChart(data, curves, pageText());
   root.style.height = `${pixels}px`;
   await Plotly.newPlot(root, traces, { ...layout, dragmode }, { responsive: true, displayModeBar: false });
   return axes;
+}
+
+/** The chart as Plotly holds it now. */
+type Drawn = HTMLElement & { data?: { meta?: string }[]; layout?: Record<string, unknown> };
+
+/** Indices of the traces drawn in a themed color. */
+const themedTraces = (chart: Drawn) => (chart.data ?? []).flatMap((trace, index) => (trace.meta ? [index] : []));
+
+/** Repaints a drawn chart from the current theme: text, frame, grid, zero line and themed curves. */
+export async function themeChart(chart: HTMLElement, axes: string[]): Promise<void> {
+  const { default: Plotly } = await import("plotly.js-basic-dist-min");
+  const text = pageText();
+  await Plotly.relayout(chart, {
+    "font.color": text,
+    ...Object.fromEntries(axes.flatMap((axis) => Object.entries(frameColors(text)).map(([key, value]) => [`${axis}.${key}`, value]))),
+  });
+  for (const index of themedTraces(chart)) {
+    await Plotly.restyle(chart, { "line.color": resolveColor((chart as Drawn).data![index].meta!) }, [index]);
+  }
+}
+
+/** The value at a dotted path such as `xaxis.linecolor`; `undefined` when unset. */
+const read = (root: unknown, path: string) =>
+  path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], root);
+
+/**
+ * Runs `work` with the chart on white, black text and a black baseline, then puts back what was there.
+ * The previous values are read from the chart, so a chart that is always white stays white.
+ */
+async function onWhite<T>(chart: Drawn, axes: string[], work: () => Promise<T>): Promise<T> {
+  const { default: Plotly } = await import("plotly.js-basic-dist-min");
+  const black = frameColors("black");
+  const paint = {
+    paper_bgcolor: "white",
+    plot_bgcolor: "white",
+    "font.color": "black",
+    ...Object.fromEntries(axes.flatMap((axis) => Object.entries({ ...black, gridcolor: "rgba(0,0,0,0.12)", zerolinecolor: "rgba(0,0,0,0.4)" }).map(([key, value]) => [`${axis}.${key}`, value]))),
+  };
+  const before = Object.fromEntries(Object.keys(paint).map((key) => [key, read(chart.layout, key) ?? null]));
+  const baselines = themedTraces(chart);
+  const colors = baselines.map((index) => read(chart.data![index], "line.color"));
+  await Plotly.relayout(chart, paint);
+  if (baselines.length) await Plotly.restyle(chart, { "line.color": "black" }, baselines);
+  try {
+    return await work();
+  } finally {
+    await Plotly.relayout(chart, before);
+    for (const [i, index] of baselines.entries()) await Plotly.restyle(chart, { "line.color": colors[i] }, [index]);
+  }
 }
 
 /** Remembers the chart's height from the draw, so leaving fullscreen restores it. */
@@ -211,20 +279,7 @@ export function setupTools(
         const path = await save({ defaultPath: "plot.png", filters: [{ name: "PNG", extensions: ["png"] }] });
         if (!path) return;
         // Export on white with dark text, whatever the app theme is.
-        const paint = (background: string, text: string) =>
-          Plotly.relayout(chart, {
-            paper_bgcolor: background,
-            plot_bgcolor: background,
-            "font.color": text,
-            ...Object.fromEntries(axes().map((axis) => [`${axis}.linecolor`, text])),
-          });
-        await paint("white", "black");
-        let image: string;
-        try {
-          image = await Plotly.toImage(chart, { format: "png", scale: 2 });
-        } finally {
-          await paint("transparent", getComputedStyle(document.body).color);
-        }
+        const image = await onWhite(chart, axes(), () => Plotly.toImage(chart, { format: "png", scale: 2 }));
         const bytes = new Uint8Array(await (await fetch(image)).arrayBuffer());
         await invoke("save_file", { path, bytes: Array.from(bytes) });
         report(`Saved ${path}`);

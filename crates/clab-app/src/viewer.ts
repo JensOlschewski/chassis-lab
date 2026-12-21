@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
-import { colorFor } from "./colors";
+import { resolvedColorFor } from "./colors";
 import { Help, helpMark, setupHelp } from "./help";
 import { element } from "./sections";
 
@@ -200,7 +200,7 @@ export function createViewer(
 
   const scene = new THREE.Scene();
   const bodyLines = segmentLines(
-    frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(colorFor(body + 1)))),
+    frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(resolvedColorFor(body + 1)))),
   );
   // Body `b` owns segments `first[b]` up to `first[b + 1]` of `bodyLines`.
   const first = frames[0].bodies.reduce((starts, { segments }) => [...starts, starts[starts.length - 1] + segments.length], [0]);
@@ -209,7 +209,7 @@ export function createViewer(
   function paintBodies() {
     const colors = bodyLines.geometry.getAttribute("color") as THREE.BufferAttribute;
     frames[0].bodies.forEach((_, body) => {
-      const color = new THREE.Color(colorFor(body + 1));
+      const color = new THREE.Color(resolvedColorFor(body + 1));
       for (let vertex = 2 * first[body]; vertex < 2 * first[body + 1]; vertex++) colors.setXYZ(vertex, color.r, color.g, color.b);
     });
     colors.needsUpdate = true;
@@ -255,7 +255,7 @@ export function createViewer(
   const all = boundingSphere([...frames, ...others.flat()]);
   // The other runs are ghosts: dashed lines in their bodies' colors, no joints or labels.
   const ghosts = others.map((run) => {
-    const lines = segmentLines(frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(colorFor(body + 1)))));
+    const lines = segmentLines(frames[0].bodies.flatMap(({ segments }, body) => segments.map(() => new THREE.Color(resolvedColorFor(body + 1)))));
     lines.material = new THREE.LineDashedMaterial({ vertexColors: true, dashSize: all.radius * 0.03, gapSize: all.radius * 0.02 });
     return { run, lines };
   });
