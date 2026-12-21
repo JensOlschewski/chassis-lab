@@ -98,8 +98,8 @@ $[F_x, F_y, F_z, M_x, M_y, M_z]$. Die Kräfte sollen in die selbe Richtung zeige
 (inphase) z. B.:
 
 ```json
-"Force Left Wheelpatch": { "signal": ["~", "~", "sin(2*pi*1/30*TIME)*10000", "~", "~", "sin(2*pi*1/30*TIME)*10000*30"], },
-"Force Right Wheelpatch": { "signal": ["~", "~", "sin(2*pi*1/30*TIME)*10000", "~", "~", "sin(2*pi*1/30*TIME)*10000*30"], }
+"Force Left Wheelpatch": { "signal": ["~", "sin(2*pi*1/30*TIME)*10000", "~", "~", "~", "sin(2*pi*1/30*TIME)*10000*30"] },
+"Force Right Wheelpatch": { "signal": ["~", "sin(2*pi*1/30*TIME)*10000", "~", "~", "~", "sin(2*pi*1/30*TIME)*10000*30"] }
 ```
 
 Löse das angepasste Modell in der App oder der Kommandozeile:
@@ -111,7 +111,7 @@ clab solve examples/mlta-example/model-compliance.json \
 Erstelle einen neuen Plot mit der Kraft eingeleiteten Kraft und dem Spur und
 Sturzwinkel:
 
-- x: `drives.force_torque.ForceLeftWheelpatch.linear.y`
+- x: `drives.force_torque.ForceLeftWheelpatch.force.y`
 - y: `characteristics.toecamber.l_toe`
 - y: `characteristics.toecamber.l_camber`
 
