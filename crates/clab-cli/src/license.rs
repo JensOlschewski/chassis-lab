@@ -353,7 +353,7 @@ impl<S: Server> Gate<S> {
                 Some(claims) if self.now < claims.valid_until => Ok((claims, false)),
                 Some(_) => Err(unreachable(reason)
                     .context("the license check is overdue and the grace period has ended")),
-                None => return Err(anyhow!(NoLicense)),
+                None => Err(anyhow!(NoLicense)),
             },
         }
     }
