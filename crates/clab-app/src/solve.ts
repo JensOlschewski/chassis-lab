@@ -57,7 +57,7 @@ const SECTIONS: { id: string; subtitle?: string; help?: Help }[] = [
       ["x … rz", "Expression for one component over time. Use ~ for an unused component."],
       [
         "Expressions", "MATLAB expressions in $\\text{TIME}$ (or $\\text{time}$) \
-        , For Example $sin\\left(\\frac{2\\pi\\,\\text{TIME}}{30}\\right)$"
+        , For Example $sin\\left(2\\pi\\cdot f \\cdot \\text{TIME}\\right)$"
       ]
     ],
   },
