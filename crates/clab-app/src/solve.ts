@@ -57,7 +57,7 @@ const SECTIONS: { id: string; subtitle?: string; help?: Help }[] = [
       ["x … rz", "Expression for one component over time. Use ~ for an unused component."],
       [
         "Expressions", "MATLAB expressions in $\\text{TIME}$ (or $\\text{time}$) \
-        , For Example $sin\\left(\\frac{2\\pi\\,\\text{TIME}}{30}\\right)$"
+        , For Example $sin\\left(2\\pi\\cdot f \\cdot \\text{TIME}\\right)$"
       ]
     ],
   },
@@ -81,6 +81,7 @@ export function setupSolve(openInInspect: (path: string) => void, onSolved: (pat
   const designNote = document.querySelector<HTMLElement>("#solve-design-note")!;
   const saveButton = document.querySelector<HTMLElement>("#solve-save")!;
   const adjust = document.querySelector<HTMLInputElement>("#solve-adjust")!;
+  const adjustRow = document.querySelector<HTMLElement>("#solve-adjust-row")!;
   const sections = document.querySelector<HTMLElement>("#solve-sections")!;
   const status = document.querySelector<HTMLElement>("#solve-status")!;
   const log = document.querySelector<HTMLElement>("#solve-log")!;
@@ -164,11 +165,12 @@ export function setupSolve(openInInspect: (path: string) => void, onSolved: (pat
       })),
     );
     showDesign();
-    designNote.textContent = "";
+    applyDesign();
   };
 
   const showDesign = () => {
-    designFields.hidden = !adjust.checked || !sections.hasChildNodes();
+    adjustRow.hidden = !sections.hasChildNodes();
+    designFields.hidden = !adjust.checked || adjustRow.hidden;
     saveButton.hidden = designFields.hidden;
   };
   adjust.addEventListener("change", showDesign);
@@ -201,25 +203,39 @@ export function setupSolve(openInInspect: (path: string) => void, onSolved: (pat
   });
   setupBrowse(form);
 
-  document.querySelector("#solve-load-design")!.addEventListener("click", async () => {
+  /** Asks for a design file and loads it into the tables. */
+  const loadDesign = async () => {
     const path = await pick(false, ["json"]);
     if (!path) return;
     try {
       loaded = await invoke<Record<string, DesignValue>>("read_design", { path });
-      const names = variableNames(sections);
-      names.forEach((name) => name in loaded && setVariable(sections, name, loaded[name]));
-      const unused = Object.keys(loaded).filter((name) => !names.has(name)).length;
-      const missing = [...names].filter((name) => !(name in loaded)).length;
-      designNote.textContent = [
-        `${names.size - missing} of ${names.size} variables set`,
-        unused ? `${unused} in the file not used by the tables` : "",
-      ]
-        .filter(Boolean)
-        .join(", ");
+      applyDesign();
     } catch (error) {
+      loaded = {};
+      applyDesign();
       show(String(error), false);
     }
-  });
+  };
+
+  /** Fills the tables from the loaded design and reports how many variables it set. */
+  const applyDesign = () => {
+    const names = variableNames(sections);
+    if (Object.keys(loaded).length === 0) {
+      designNote.textContent = "";
+      return;
+    }
+    names.forEach((name) => name in loaded && setVariable(sections, name, loaded[name]));
+    const unused = Object.keys(loaded).filter((name) => !names.has(name)).length;
+    const missing = [...names].filter((name) => !(name in loaded)).length;
+    designNote.textContent = [
+      `${names.size - missing} of ${names.size} variables set`,
+      unused ? `${unused} in the file not used by the tables` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  };
+
+  document.querySelector("#solve-load-design")!.addEventListener("click", loadDesign);
 
   /** The model, design variable values and changed literals of the form, as the backend expects them. */
   const readCase = () => {

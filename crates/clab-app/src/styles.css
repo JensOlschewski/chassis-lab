@@ -103,6 +103,7 @@ fieldset:disabled { opacity: 0.5; }
 
 .path-row { display: flex; gap: 8px; }
 .path-row input { flex: 1; }
+#solve-design > .path-row { align-items: center; }
 
 input:not([type="checkbox"]), select, button {
   padding: 8px 10px;
