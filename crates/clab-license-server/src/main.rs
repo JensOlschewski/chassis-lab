@@ -29,7 +29,7 @@ enum Command {
         #[arg(long, default_value = "127.0.0.1:8080")]
         listen: String,
         /// How long a token stays valid without a new online check.
-        #[arg(long, default_value_t = 1)]
+        #[arg(long, default_value_t = 7)]
         grace_days: u64,
         /// Pass `false` to stop new installations from registering; existing ones keep working.
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]

@@ -14,7 +14,7 @@ Two ways in:
 - **Manual:** admin runs `create --person`. User binds key with `activate`.
 
 - Server answers with signed token. `valid_until` = now + grace (`--grace-days`,
-  default 1). Client asks server on every run. Server unreachable: client runs
+  default 7). Client asks server on every run. Server unreachable: client runs
   until `valid_until`, then fails. Each online run resets the clock.
 
 - `revoke` bites at the client's next online check. Offline client notices only
@@ -37,7 +37,7 @@ registration accepted or closed, version. No licenses, names or counts.
 
 These commands are gated with license check.
 
-`clab convert|analyze|compare|inspect|solve`
+`clab convert|analyze|compare|inspect|solve|optimize`
 (`crates/clab-cli/src/license.rs`). `--help`, `--version`, `clab license ...`
 need none. `clab license` is hidden from `clab --help` and completions, but
 still runs.
@@ -46,8 +46,10 @@ still runs.
   `0600`. Holds install ID, key, token.
 - No state: register. Offline, this fails with clear error.
 - Every run calls `validate`, stores renewed token. `403` removes token, command
-  fails: `no valid license: run 'clab license activate <KEY>'`. Next run asks
-  server again, so `unrevoke` heals the client.
+  fails with a neutral message that names no license and no reason, only the
+  support address and a short install ID. `clab license activate` and
+  `clab license status` still print the real reason. Next run asks server
+  again, so `unrevoke` heals the client.
 - `clab license activate <KEY> | status | deactivate`. `status` asks server,
   falls back to stored token offline.
 - Offline check uses local clock.
