@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { ask, message, save } from "@tauri-apps/plugin-dialog";
 import { pick, setupBrowse } from "./browse";
 import { Help, setupHelp } from "./help";
+import { resolveOutput } from "./output";
 import {
   DesignValue,
   Section,
@@ -286,8 +287,8 @@ export function setupSolve(openInInspect: (path: string) => void, onSolved: (pat
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const model = clean(field("model").value);
-    // The solution goes beside the model.
-    const output = defaultOutput(model);
+    // Without an Output the solution goes beside the model.
+    const output = await resolveOutput(field("output").value, defaultOutput(model));
     const invalid = adjust.checked ? firstInvalid(sections) : undefined;
     if (invalid) {
       invalid.focus();
@@ -319,7 +320,7 @@ export function setupSolve(openInInspect: (path: string) => void, onSolved: (pat
     try {
       const outcome = await invoke<Outcome>("run_solve", { request, onLine });
       if (outcome.exit_code === 0) {
-        show("Solved");
+        show(`Solved → ${output}`);
         open.onclick = () => openInInspect(output);
         open.hidden = false;
         onSolved(output);
