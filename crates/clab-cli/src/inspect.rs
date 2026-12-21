@@ -283,7 +283,10 @@ fn inspect_json(
     defines: &[String],
 ) -> Result<()> {
     if !matches!(kind, Kind::Hdf5) {
-        bail!("--json supports .h5 or .hdf5 files only");
+        bail!(
+            "'{}' has no signals to show: inspect needs a solver solution.json or an .h5/.hdf5 file",
+            path.display()
+        );
     }
     if list == (!names.is_empty() || !formulas.is_empty()) {
         bail!("--json needs exactly one of --list/--match or --signal/--expr");
