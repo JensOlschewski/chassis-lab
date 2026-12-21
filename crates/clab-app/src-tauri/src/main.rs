@@ -12,7 +12,7 @@ mod worker;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
-use tauri::{AppHandle, State, ipc::Channel};
+use tauri::{AppHandle, Manager, State, ipc::Channel};
 
 #[tauri::command]
 async fn run_convert(
@@ -246,11 +246,14 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(worker::Cancel::default())
-        .setup(|_app| {
+        .setup(|app| {
             // The terminal command is a convenience; the app works without it.
             #[cfg(target_os = "macos")]
-            if let Err(error) = cli_link::install(_app.handle()) {
+            if let Err(error) = cli_link::install(app.handle()) {
                 eprintln!("could not link clab into ~/.local/bin: {error}");
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_title(concat!("ChassisLab v", env!("CARGO_PKG_VERSION")));
             }
             Ok(())
         })
