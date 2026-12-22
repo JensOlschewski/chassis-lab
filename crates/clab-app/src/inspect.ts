@@ -211,7 +211,7 @@ export function setupInspect() {
     ["Signals", "A signal is a named value you calculate from the signals of the open file. Define it once, then pick it in the X and Y fields like any listed signal. Formulas use MATLAB syntax. Signals can use each other, in any order."],
     ["Names", "Letters, digits and _, starting with a letter. Do not use x, y, z, xyz, end, s, pi or a function name."],
     ["Operators", "+ - * / ^ .* ./ .^ and pi. Pick a vector component with .x, .y or .z."],
-    ["Functions", "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
+    ["Functions", "abs sqrt sin cos tan atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
     ["Index", "Use MATLAB like indexing: value(5), value(end), value(2:end)"],
     ["problem.toml", "The button loads the [signals] of problem file"],
   ];

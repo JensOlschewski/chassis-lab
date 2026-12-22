@@ -137,7 +137,7 @@ names, `pi`.
 
 | Function | Notes |
 |---|---|
-| `abs sqrt atan atan2` | |
+| `abs sqrt sin cos tan atan atan2` | angles in radians: for degrees write `tan(deg2rad(a))` |
 | `rad2deg deg2rad` | |
 | `round numel` | |
 | `max min mean` | |

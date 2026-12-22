@@ -119,7 +119,7 @@ const SECTIONS: { kind: Kind; title: string; subtitle?: string; columns: Column[
             ["Signals", "A signal is a named value you calculate from model results or other signals. Objectives and constraints use it by its name. Formulas use MATLAB syntax. Signals can use each other, in any order."],
             ["Names", "Letters, digits and _, starting with a letter. Do not use x, y, z, xyz, end, s, pi or a function name."],
             ["Operators", "+ - * / ^ .* ./ .^ and pi. Pick a vector component with .x, .y or .z."],
-            ["Functions", "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
+            ["Functions", "abs sqrt sin cos tan atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1."],
             ["Index", "Use MATLAB like indexing: value(5), value(end), value(2:end)."],
         ],
         columns: [

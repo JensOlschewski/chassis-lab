@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 use anyhow::{Result, bail};
 
 pub const FUNCTIONS: &[&str] = &[
-    "abs", "sqrt", "atan", "atan2", "rad2deg", "deg2rad", "round", "numel", "max", "min", "mean",
-    "gradient", "cross", "dot", "vecnorm", "interp1", "inside",
+    "abs", "sqrt", "sin", "cos", "tan", "atan", "atan2", "rad2deg", "deg2rad", "round", "numel",
+    "max", "min", "mean", "gradient", "cross", "dot", "vecnorm", "interp1", "inside",
 ];
 const CONSTANTS: &[&str] = &["pi"];
 /// Names a model or signal must not take.

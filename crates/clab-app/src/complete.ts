@@ -2,7 +2,7 @@ import { fuzzy } from "./fuzzy";
 import { element } from "./sections";
 
 /** Functions a formula may call, as `docs/optimize-problem.md` lists them; a bracket marks a call. */
-export const FUNCTIONS = "abs sqrt atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1 inside".split(" ").map((name) => `${name}(`);
+export const FUNCTIONS = "abs sqrt sin cos tan atan atan2 rad2deg deg2rad round numel max min mean gradient cross dot vecnorm interp1 inside".split(" ").map((name) => `${name}(`);
 
 const WORD = /[A-Za-z0-9_.]/;
 
