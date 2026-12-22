@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pytest
 
 from chassis_lab.inspect_expr_kernel import evaluate, evaluate_one
@@ -115,6 +116,8 @@ def test_an_index_outside_the_signal_is_rejected():
 
 
 def test_trig_functions_take_radians():
-    values = evaluate_one("sin(deg2rad(time)) + cos(time - time) + tan(atan(time))", SIGNALS)
+    values = evaluate_one(
+        "sin(deg2rad(time)) + cos(time - time) + tan(atan(time))", SIGNALS
+    )
     time = np.asarray(SIGNALS["time"])
     assert values == pytest.approx(np.sin(np.deg2rad(time)) + 1 + time)
