@@ -148,7 +148,7 @@ clab inspect reports/solution.json --view [VIEW_FILE]
   `clab inspect solution.json --json --expr "pwt.characteristics.wheel_velocities.l_wc.z * 1000"`.
   Repeat `--expr` for several. `--define NAME=EXPRESSION` names a formula the
   others may use, in any order, like Optimize's `[signals]`. Same syntax as Optimize formulas: `+ - * / ^`,
-  `.* ./ .^`, `pi`, `.x .y .z`, and `abs sqrt atan atan2 rad2deg deg2rad round
+  `.* ./ .^`, `pi`, `.x .y .z`, and `abs sqrt sin cos tan atan atan2 rad2deg deg2rad round
   numel max min mean gradient cross dot vecnorm interp1` (not `inside`). Needs
   at least one signal name; in an HDF5 file `time` is the axis. Missing or
   non-finite samples are `null`.

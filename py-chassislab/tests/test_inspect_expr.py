@@ -112,3 +112,9 @@ def test_an_index_outside_the_signal_is_rejected():
         evaluate_one("time(4)", SIGNALS)
     with pytest.raises(ValueError, match="cannot index"):
         evaluate_one("time(1:2:3)", SIGNALS)
+
+
+def test_trig_functions_take_radians():
+    values = evaluate_one("sin(deg2rad(time)) + cos(time - time) + tan(atan(time))", SIGNALS)
+    time = np.asarray(SIGNALS["time"])
+    assert values == pytest.approx(np.sin(np.deg2rad(time)) + 1 + time)

@@ -35,6 +35,9 @@ def _reduce_or_pair(pair, reduce):
 _FUNCTIONS = {
     "abs": np.abs,
     "sqrt": np.sqrt,
+    "sin": np.sin,
+    "cos": np.cos,
+    "tan": np.tan,
     "atan": np.arctan,
     "atan2": np.arctan2,
     "rad2deg": np.rad2deg,
